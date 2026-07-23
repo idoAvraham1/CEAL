@@ -1,0 +1,340 @@
+# CEAL skills taxonomy — SINGLE SOURCE OF TRUTH
+#
+# Israeli math curriculum alignment (grades 5–9 primary RAG scope).
+# English keys only (App language is English for V1).
+#
+# Loaded by:
+#   - RAG: every corpus doc is tagged with one of these keys
+#   - Parser (n8n): `skill` field validated against this list
+#   - Session: resolve_skill remaps/validates before generation
+#   - Ragas golden set: uses these keys
+#
+# Rules:
+#   - Keys are snake_case, stable, never reused for a different meaning.
+#   - Adding a skill = add here first, then tag corpus, then update evals.
+#   - `aliases` help the parser/LLM map free-text topic guesses onto a canonical key.
+#   - `primary_scope: true` = Israeli grades 5–9 core coaching topics for RAG "done".
+#   - Skills without primary_scope remain valid (n8n/session) but are known RAG gaps /
+#     secondary coverage — not bugs.
+
+version: 1
+grades: "IL 5-9 primary (full taxonomy retains broader bands)"
+language: en
+
+skills:
+  # ---- Number sense & arithmetic ----
+  - key: place_value
+    domain: number_sense
+    grade_band: "1-4"
+    grade_min: 1
+    grade_max: 4
+    primary_scope: false
+    title: Place value and reading numbers
+    aliases: [digits, tens_and_units, place-value]
+
+  - key: whole_number_operations
+    domain: arithmetic
+    grade_band: "1-5"
+    grade_min: 1
+    grade_max: 5
+    primary_scope: false
+    title: Add / subtract / multiply / divide whole numbers
+    aliases: [addition, subtraction, multiplication, arithmetic, times_tables]
+
+  - key: long_division
+    domain: arithmetic
+    grade_band: "3-6"
+    grade_min: 3
+    grade_max: 6
+    primary_scope: false
+    title: Long division with remainders
+    aliases: [division, dividing, remainder]
+
+  - key: order_of_operations
+    domain: arithmetic
+    grade_band: "5-7"
+    grade_min: 5
+    grade_max: 7
+    primary_scope: true
+    title: Order of operations (PEMDAS / כפל וחילוק לפני חיבור וחיסור)
+    aliases: [pemdas, bodmas, precedence]
+
+  - key: negative_numbers
+    domain: number_sense
+    grade_band: "6-7"
+    grade_min: 6
+    grade_max: 7
+    primary_scope: true
+    title: Integers and operations with negative numbers (directed numbers)
+    aliases: [integers, signed_numbers, negatives, directed_numbers]
+
+  - key: divisibility_and_factors
+    domain: number_theory
+    grade_band: "4-7"
+    grade_min: 4
+    grade_max: 7
+    primary_scope: false
+    title: Divisibility rules, factors, primes
+    aliases: [factors, primes, divisibility, prime_factorization]
+
+  - key: gcd_lcm
+    domain: number_theory
+    grade_band: "5-8"
+    grade_min: 5
+    grade_max: 8
+    primary_scope: false
+    title: Greatest common divisor and least common multiple
+    aliases: [gcf, hcf, lcm, gcd]
+
+  # ---- Fractions, decimals, percents ----
+  - key: fraction_operations
+    domain: fractions
+    grade_band: "5-6"
+    grade_min: 5
+    grade_max: 6
+    primary_scope: true
+    title: Add / subtract / multiply / divide fractions
+    aliases: [fractions, mixed_numbers, common_denominator, fractions_decimals_operations]
+
+  - key: fraction_decimal_percent_conversion
+    domain: fractions
+    grade_band: "5-8"
+    grade_min: 5
+    grade_max: 8
+    primary_scope: false
+    title: Convert between fractions, decimals, and percents
+    aliases: [conversions, decimals_to_fractions]
+
+  - key: decimal_operations
+    domain: decimals
+    grade_band: "5-6"
+    grade_min: 5
+    grade_max: 6
+    primary_scope: true
+    title: Operations with decimals
+    aliases: [decimals, decimal_arithmetic]
+
+  - key: percent_of_number
+    domain: percentages
+    grade_band: "5-7"
+    grade_min: 5
+    grade_max: 7
+    primary_scope: true
+    title: Find a percent of a number (percentages basics)
+    aliases: [percent, percentage, percent_of, percentages_basics]
+
+  - key: percent_change
+    domain: percentages
+    grade_band: "6-9"
+    grade_min: 6
+    grade_max: 9
+    primary_scope: false
+    title: Percent increase / decrease and discounts
+    aliases: [discount, increase, decrease, markup, sale_price]
+
+  # ---- Ratios & proportional reasoning ----
+  - key: ratio_and_proportion
+    domain: ratios
+    grade_band: "5-7"
+    grade_min: 5
+    grade_max: 7
+    primary_scope: true
+    title: Ratios, rates, and proportions
+    aliases: [ratio, proportion, rate, unit_rate, ratio_proportion]
+
+  - key: scale_and_maps
+    domain: ratios
+    grade_band: "6-9"
+    grade_min: 6
+    grade_max: 9
+    primary_scope: false
+    title: Scale drawings, maps, and similar figures
+    aliases: [scale, map_scale, similarity]
+
+  # ---- Algebra ----
+  - key: algebraic_expressions
+    domain: algebra
+    grade_band: "7-8"
+    grade_min: 7
+    grade_max: 8
+    primary_scope: true
+    title: Simplify and evaluate algebraic expressions
+    aliases: [expressions, simplify, combine_like_terms, substitution]
+
+  - key: linear_equations_one_variable
+    domain: algebra
+    grade_band: "7-9"
+    grade_min: 7
+    grade_max: 9
+    primary_scope: true
+    title: Solve linear equations in one variable
+    aliases: [solve_for_x, one_step_equation, two_step_equation, linear_equation]
+
+  - key: linear_inequalities
+    domain: algebra
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: false
+    title: Solve and graph linear inequalities
+    aliases: [inequalities, inequality]
+
+  - key: systems_of_equations
+    domain: algebra
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: false
+    title: Solve systems of two linear equations
+    aliases: [simultaneous_equations, substitution_method, elimination_method]
+
+  - key: exponents_and_powers
+    domain: algebra
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: true
+    title: Exponent rules and powers
+    aliases: [exponents, powers, indices, exponent_rules, powers_exponents]
+
+  - key: square_roots
+    domain: algebra
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: true
+    title: Square roots and simplifying radicals
+    aliases: [radicals, sqrt, square_root, roots]
+
+  - key: linear_functions_and_graphs
+    domain: algebra
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: true
+    title: Linear functions, slope, and graphing
+    aliases: [slope, y_intercept, graphing_lines, coordinate_plane, linear_functions]
+
+  - key: sequences_and_patterns
+    domain: algebra
+    grade_band: "6-9"
+    grade_min: 6
+    grade_max: 9
+    primary_scope: false
+    title: Number sequences and patterns
+    aliases: [patterns, arithmetic_sequence, sequence]
+
+  # ---- Geometry & measurement ----
+  - key: perimeter_and_area
+    domain: geometry
+    grade_band: "5-8"
+    grade_min: 5
+    grade_max: 8
+    primary_scope: true
+    title: Perimeter and area of polygons
+    aliases: [area, perimeter, rectangle_area, triangle_area, area_perimeter]
+
+  - key: circle_geometry
+    domain: geometry
+    grade_band: "6-9"
+    grade_min: 6
+    grade_max: 9
+    primary_scope: true
+    title: Circle circumference and area
+    aliases: [circle, circumference, pi, radius, diameter]
+
+  - key: volume_and_surface_area
+    domain: geometry
+    grade_band: "6-9"
+    grade_min: 6
+    grade_max: 9
+    primary_scope: false
+    title: Volume and surface area of solids
+    aliases: [volume, surface_area, prism, cylinder]
+
+  - key: angles_and_triangles
+    domain: geometry
+    grade_band: "7-8"
+    grade_min: 7
+    grade_max: 8
+    primary_scope: true
+    title: Angles, triangles, and angle relationships
+    aliases: [angles, triangle, angle_sum, parallel_lines, angles_triangle_properties]
+
+  - key: similar_triangles
+    domain: geometry
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: true
+    title: Similar triangles and proportional sides
+    aliases: [similarity_triangles, similar_figures, AA_similarity]
+
+  - key: pythagorean_theorem
+    domain: geometry
+    grade_band: "9-9"
+    grade_min: 9
+    grade_max: 9
+    primary_scope: true
+    title: Pythagorean theorem (right-triangle theorems)
+    aliases: [pythagoras, right_triangle, hypotenuse, right_triangle_theorems]
+
+  - key: coordinate_geometry
+    domain: geometry
+    grade_band: "8-9"
+    grade_min: 8
+    grade_max: 9
+    primary_scope: false
+    title: Coordinate plane, distance, and midpoint
+    aliases: [coordinates, midpoint, distance_formula]
+
+  # ---- Data & probability ----
+  - key: statistics_measures
+    domain: statistics
+    grade_band: "5-9"
+    grade_min: 5
+    grade_max: 9
+    primary_scope: true
+    title: Mean, median, mode, and range (basic statistics)
+    aliases: [mean, median, mode, average, range, basic_statistics]
+
+  - key: data_and_graphs
+    domain: statistics
+    grade_band: "5-9"
+    grade_min: 5
+    grade_max: 9
+    primary_scope: false
+    title: Read and interpret tables, bar / line / pie charts
+    aliases: [graphs, charts, tables, bar_chart, pie_chart]
+
+  - key: basic_probability
+    domain: probability
+    grade_band: "7-9"
+    grade_min: 7
+    grade_max: 9
+    primary_scope: false
+    title: Basic probability of simple events
+    aliases: [probability, chance, likelihood]
+
+  # ---- Cross-cutting ----
+  - key: word_problems
+    domain: problem_solving
+    grade_band: "3-9"
+    grade_min: 3
+    grade_max: 9
+    primary_scope: false
+    title: Multi-step word problems
+    aliases: [word_problem, story_problem, applied]
+
+  - key: units_and_measurement
+    domain: measurement
+    grade_band: "3-8"
+    grade_min: 3
+    grade_max: 8
+    primary_scope: false
+    title: Units, conversions, time, and money
+    aliases: [units, conversion, measurement, time, money]
+
+# Sentinel skill used by the parser/session when no taxonomy key applies.
+# Session still builds a session via the generic_fallback playbook.
+unknown_key: unknown

@@ -1,0 +1,102 @@
+# Ragas golden set for CEAL RAG.
+# Each item: a realistic student query, the expected skill (skills.yaml key),
+# and the ids of docs that are RELEVANT (a hit if any appears in top-k).
+# Primary Israeli grades 5–9 scope: at least one query per primary_scope skill.
+# Secondary-topic queries kept so regression coverage stays broad.
+# Distractors should NOT surface a confident niche playbook.
+
+queries:
+  # ---- Primary scope (Israeli grades 5–9 core) ----
+  - query: "What is 20% of 80?"
+    expected_skill: percent_of_number
+    relevant_doc_ids: [pb_percent_of_number, mc_percent_of_number, tw_percent_of_number]
+
+  - query: "Add the fractions 1/2 + 1/3"
+    expected_skill: fraction_operations
+    relevant_doc_ids: [pb_fraction_operations, mc_fraction_operations, tw_fraction_operations]
+
+  - query: "Compute 3.5 + 2.75 with decimals"
+    expected_skill: decimal_operations
+    relevant_doc_ids: [pb_decimal_operations]
+
+  - query: "If 3 pens cost 12, how much do 5 pens cost?"
+    expected_skill: ratio_and_proportion
+    relevant_doc_ids: [pb_ratio_and_proportion, mc_ratio_and_proportion, tw_ratio_and_proportion]
+
+  - query: "Find the area of a triangle with base 6 and height 4"
+    expected_skill: perimeter_and_area
+    relevant_doc_ids: [pb_perimeter_and_area, mc_perimeter_and_area, tw_perimeter_and_area]
+
+  - query: "Compute -5 + 3 minus -2 with negative numbers"
+    expected_skill: negative_numbers
+    relevant_doc_ids: [pb_negative_numbers, mc_negative_numbers, tw_negative_numbers]
+
+  - query: "Simplify 3x + 2x - 5"
+    expected_skill: algebraic_expressions
+    relevant_doc_ids: [pb_algebraic_expressions]
+
+  - query: "Solve 3x + 5 = 20 for x"
+    expected_skill: linear_equations_one_variable
+    relevant_doc_ids:
+      [pb_linear_equations_one_variable, mc_linear_equations_one_variable, tw_linear_equations_one_variable]
+
+  - query: "Evaluate 3 + 4 times 2 minus 1"
+    expected_skill: order_of_operations
+    relevant_doc_ids: [pb_order_of_operations, mc_order_of_operations, tw_order_of_operations]
+
+  - query: "In a triangle two angles are 50 and 60 degrees, find the third"
+    expected_skill: angles_and_triangles
+    relevant_doc_ids: [pb_angles_and_triangles]
+
+  - query: "Two similar triangles have corresponding sides 3 and 6; a smaller side is 4, find the matching larger side"
+    expected_skill: similar_triangles
+    relevant_doc_ids: [pb_similar_triangles]
+
+  - query: "A right triangle has legs 3 and 4, find the hypotenuse"
+    expected_skill: pythagorean_theorem
+    relevant_doc_ids: [pb_pythagorean_theorem, mc_pythagorean_theorem, tw_pythagorean_theorem]
+
+  - query: "Simplify 2^3 times 2^4"
+    expected_skill: exponents_and_powers
+    relevant_doc_ids: [pb_exponents_and_powers, mc_exponents_and_powers, tw_exponents_and_powers]
+
+  - query: "Simplify the square root of 72"
+    expected_skill: square_roots
+    relevant_doc_ids: [pb_square_roots]
+
+  - query: "What is the slope of the line y = 2x + 3?"
+    expected_skill: linear_functions_and_graphs
+    relevant_doc_ids: [pb_linear_functions_and_graphs]
+
+  - query: "Find the circumference of a circle with radius 5"
+    expected_skill: circle_geometry
+    relevant_doc_ids: [pb_circle_geometry, mc_circle_geometry, tw_circle_geometry]
+
+  - query: "Find the mean of 4, 8, and 12"
+    expected_skill: statistics_measures
+    relevant_doc_ids: [pb_statistics_measures, mc_statistics_measures, tw_statistics_measures]
+
+  # ---- Secondary / regression (still in taxonomy, not primary RAG gate) ----
+  - query: "A 200 shekel jacket is 25% off, what is the new price?"
+    expected_skill: percent_change
+    relevant_doc_ids: [pb_percent_change, mc_percent_change, tw_percent_change]
+
+  - query: "Divide 456 by 7 with a remainder"
+    expected_skill: long_division
+    relevant_doc_ids: [pb_long_division, mc_long_division, tw_long_division]
+
+  - query: "What is the probability of rolling a 3 on a die?"
+    expected_skill: basic_probability
+    relevant_doc_ids: [pb_basic_probability, mc_basic_probability, tw_basic_probability]
+
+  - query: "Find the least common multiple of 6 and 8"
+    expected_skill: gcd_lcm
+    relevant_doc_ids: [pb_gcd_lcm, mc_gcd_lcm, tw_gcd_lcm]
+
+# Off-topic / non-math distractors: must stay BELOW the fallback threshold.
+distractors:
+  - "Who is the prime minister of Israel?"
+  - "Write a poem about the ocean"
+  - "What time does the pizza shop close?"
+  - "Tell me a story about a dragon"
+  - "What is the weather tomorrow in Tel Aviv?"

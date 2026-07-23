@@ -1,0 +1,17 @@
+Create a progressive hint ladder for the student's problem.
+
+SKILL: {skill}
+PROBLEM: {problem_text}
+STUDENT'S PRIOR ATTEMPT (may be empty): {attempt}
+GROUNDING NOTES (coaching strategy + misconceptions to use):
+{grounding_context}
+
+Produce exactly {num_hints} hints, from gentlest (level 1) to most specific
+(level {num_hints}). The most specific hint may set up the final step but MUST
+NOT state the final numeric/textual answer. If a prior attempt is given, gently
+address the likely misconception in it.
+
+Reply with STRICT JSON:
+{{"hints": [{{"level": 1, "text": "..."}}, ...],
+  "teaching_notes": "one short sentence for the parent",
+  "misconceptions_used": ["short phrases"]}}

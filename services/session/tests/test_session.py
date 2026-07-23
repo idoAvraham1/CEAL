@@ -1,0 +1,102 @@
+"""Session graph + endpoint tests (offline, FakeContentGenerator — no LLM).
+
+Covers: full session shape, RAG vs generic_fallback grounding, skill alias
+resolution, the anti-spoil self-check (golden: no parent answer inside hints),
+and regeneration give-up behaviour on a persistent leak.
+"""
+
+from app.builder import SessionBuilder
+from app.generator import FakeContentGenerator
+from app.main import app, set_builder
+from fastapi.testclient import TestClient
+
+from shared.schemas import (
+    ParsedProblem,
+    RagChunk,
+    RagContext,
+    SessionBuildRequest,
+)
+
+
+def _builder(**fake_kwargs) -> SessionBuilder:
+    return SessionBuilder(generator=FakeContentGenerator(**fake_kwargs))
+
+
+def _req(skill="percent_of_number", problem="What is 20% of 80?", attempt=None,
+         chunks=None, score=0.0, rag_skill=None):
+    return SessionBuildRequest(
+        parsed_problem=ParsedProblem(problem_text=problem, skill=skill, attempt=attempt),
+        rag_context=RagContext(chunks=chunks or [], score=score, skill=rag_skill),
+    )
+
+
+def test_full_session_shape_and_no_spoiler():
+    resp = _builder(parent_answer_value="16").build(_req())
+    assert len(resp.hints) == 3
+    assert [h.level for h in resp.hints] == [1, 2, 3]
+    assert len(resp.practice_twins) == 2
+    assert resp.parent_answer == "16"
+    assert resp.spoil_check_passed is True
+    # golden anti-spoil assertion: the parent answer never appears in a hint
+    for h in resp.hints:
+        assert "16" not in h.text
+
+
+def test_generic_fallback_when_no_rag():
+    resp = _builder().build(_req(chunks=[], score=0.0))
+    assert resp.grounding.value == "generic_fallback"
+    assert resp.rag_hit is False
+    # still a complete session
+    assert len(resp.hints) == 3 and len(resp.practice_twins) == 2 and resp.parent_answer
+
+
+def test_rag_grounding_when_relevant():
+    chunks = [
+        RagChunk(doc_id="pb_percent_of_number", text="Coach percent as per hundred...",
+                 skill="percent_of_number", doc_type="playbook", score=0.6),
+    ]
+    resp = _builder().build(_req(chunks=chunks, score=0.6))
+    assert resp.grounding.value == "rag"
+    assert resp.rag_hit is True
+
+
+def test_low_score_rag_is_fallback():
+    chunks = [RagChunk(doc_id="x", text="weak", skill="percent_of_number", score=0.1)]
+    resp = _builder().build(_req(chunks=chunks, score=0.1))
+    assert resp.grounding.value == "generic_fallback"
+    assert resp.rag_hit is False
+
+
+def test_skill_alias_is_resolved():
+    resp = _builder().build(_req(skill="percentage"))  # alias -> percent_of_number
+    assert resp.skill == "percent_of_number"
+
+
+def test_unknown_skill_uses_rag_hint():
+    chunks = [RagChunk(doc_id="pb", text="...", skill="fraction_operations", score=0.5)]
+    resp = _builder().build(
+        _req(skill="totally-unknown", problem="add 1/2 + 1/3",
+             chunks=chunks, score=0.5, rag_skill="fraction_operations")
+    )
+    assert resp.skill == "fraction_operations"
+
+
+def test_anti_spoil_catches_persistent_leak():
+    # Fake always leaks "99"; after the single regen it still leaks -> flagged.
+    resp = _builder(parent_answer_value="99", leak=True).build(_req())
+    assert resp.spoil_check_passed is False
+
+
+def test_endpoint_build_with_injected_builder():
+    set_builder(_builder(parent_answer_value="16"))
+    client = TestClient(app)
+    payload = {
+        "parsed_problem": {"problem_text": "What is 20% of 80?", "skill": "percent_of_number"},
+        "rag_context": {"chunks": [], "score": 0.0, "skill": None},
+    }
+    r = client.post("/v1/build", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["hints"]) == 3
+    assert body["grounding"] == "generic_fallback"
+    assert body["parent_answer"] == "16"

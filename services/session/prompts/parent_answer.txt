@@ -1,0 +1,12 @@
+Solve the problem fully for the PARENT view (this is never shown to the student).
+
+SKILL: {skill}
+PROBLEM: {problem_text}
+GROUNDING NOTES:
+{grounding_context}
+
+Give the correct final answer and a brief worked solution.
+
+Reply with STRICT JSON:
+{{"parent_answer": "the final answer, concise (e.g. '16' or 'x = 5')",
+  "worked_solution": "2-4 short steps"}}

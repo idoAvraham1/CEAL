@@ -1,0 +1,142 @@
+# CEAL RAG corpus — MISCONCEPTION cards (common student errors to watch for).
+# doc_type: misconception. Every `skill` MUST be a key in shared/skills.yaml.
+
+- id: mc_percent_of_number
+  skill: percent_of_number
+  doc_type: misconception
+  title: Percent-of-a-number misconceptions
+  text: >
+    Common errors: forgetting to convert the percent to a decimal or fraction
+    and multiplying by the whole percent number instead; confusing 20% with 20
+    times; moving the decimal point the wrong way. Coaching cue: ask what 10% of
+    the number is first to anchor the scale.
+
+- id: mc_percent_change
+  skill: percent_change
+  doc_type: misconception
+  title: Percent-change misconceptions
+  text: >
+    Common errors: taking the percent of the wrong base; forgetting to add or
+    subtract the change from the original; assuming a 20% rise then 20% fall
+    returns to the start. Coaching cue: ask whether the answer should be bigger
+    or smaller than the original before computing.
+
+- id: mc_fraction_operations
+  skill: fraction_operations
+  doc_type: misconception
+  title: Fraction-operation misconceptions
+  text: >
+    Common errors: adding numerators and denominators straight across without a
+    common denominator; forgetting to flip when dividing; not simplifying.
+    Coaching cue: for addition, ask "are the pieces the same size yet?" to
+    surface the common-denominator step.
+
+- id: mc_long_division
+  skill: long_division
+  doc_type: misconception
+  title: Long-division misconceptions
+  text: >
+    Common errors: misaligning place values; forgetting to bring down the next
+    digit; dropping the remainder. Coaching cue: keep columns lined up and name
+    each step in the divide-multiply-subtract-bring-down cycle.
+
+- id: mc_order_of_operations
+  skill: order_of_operations
+  doc_type: misconception
+  title: Order-of-operations misconceptions
+  text: >
+    Common errors: always going strictly left to right; doing addition before
+    multiplication; treating multiplication as higher priority than division
+    instead of equal (left to right). Coaching cue: ask which single operation
+    is allowed to happen first.
+
+- id: mc_linear_equations_one_variable
+  skill: linear_equations_one_variable
+  doc_type: misconception
+  title: Linear-equation misconceptions
+  text: >
+    Common errors: applying an operation to only one side; sign mistakes when
+    moving a term; dividing before undoing addition. Coaching cue: emphasize
+    "whatever you do to one side, do to the other" and check by substitution.
+
+- id: mc_ratio_and_proportion
+  skill: ratio_and_proportion
+  doc_type: misconception
+  title: Ratio and proportion misconceptions
+  text: >
+    Common errors: adding to both parts of a ratio instead of scaling
+    multiplicatively; inverting the rate; mismatching units. Coaching cue: find
+    the value of one unit first, then scale.
+
+- id: mc_perimeter_and_area
+  skill: perimeter_and_area
+  doc_type: misconception
+  title: Perimeter vs area misconceptions
+  text: >
+    Common errors: confusing perimeter and area; using wrong units (linear vs
+    squared); forgetting the one-half in a triangle's area. Coaching cue: ask
+    "are we measuring the fence around or the grass inside?"
+
+- id: mc_pythagorean_theorem
+  skill: pythagorean_theorem
+  doc_type: misconception
+  title: Pythagorean-theorem misconceptions
+  text: >
+    Common errors: treating a leg as the hypotenuse; adding the sides instead of
+    their squares; forgetting the square root at the end. Coaching cue: the
+    hypotenuse is always the longest side, opposite the right angle.
+
+- id: mc_statistics_measures
+  skill: statistics_measures
+  doc_type: misconception
+  title: Mean/median/mode misconceptions
+  text: >
+    Common errors: finding the median without ordering the data; dividing by the
+    wrong count for the mean; confusing mode with mean. Coaching cue: sort the
+    data first and restate which measure is wanted.
+
+- id: mc_basic_probability
+  skill: basic_probability
+  doc_type: misconception
+  title: Basic-probability misconceptions
+  text: >
+    Common errors: counting favorable outcomes but forgetting the total;
+    assuming outcomes are equally likely when they are not; giving a probability
+    above 1. Coaching cue: check the answer sits between 0 and 1.
+
+- id: mc_exponents_and_powers
+  skill: exponents_and_powers
+  doc_type: misconception
+  title: Exponent misconceptions
+  text: >
+    Common errors: multiplying the base by the exponent; adding exponents when
+    multiplying different bases; mishandling a zero or negative exponent.
+    Coaching cue: expand a small power to repeated multiplication to reveal the
+    rule.
+
+- id: mc_negative_numbers
+  skill: negative_numbers
+  doc_type: misconception
+  title: Negative-number misconceptions
+  text: >
+    Common errors: thinking subtracting a negative makes it smaller; sign errors
+    in products; treating minus signs as decoration. Coaching cue: use a number
+    line to see direction of movement.
+
+- id: mc_gcd_lcm
+  skill: gcd_lcm
+  doc_type: misconception
+  title: GCD/LCM misconceptions
+  text: >
+    Common errors: swapping GCD and LCM; stopping at the first common factor
+    rather than the greatest; multiplying the numbers for the LCM when they
+    share factors. Coaching cue: restate "greatest divisor" vs "least multiple".
+
+- id: mc_circle_geometry
+  skill: circle_geometry
+  doc_type: misconception
+  title: Circle misconceptions
+  text: >
+    Common errors: using the diameter where the radius belongs; mixing up
+    circumference and area formulas; forgetting to square the radius for area.
+    Coaching cue: label radius and diameter before choosing a formula.

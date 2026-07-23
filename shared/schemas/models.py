@@ -1,0 +1,201 @@
+"""Pydantic v2 models = the frozen CEAL contracts.
+
+Kept dependency-light (pydantic only) so every service can import them.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+
+# ---------------------------------------------------------------------------
+# Error envelope (all services return this shape on error)
+# ---------------------------------------------------------------------------
+class ErrorDetail(BaseModel):
+    code: str = Field(..., description="Machine-readable error code, e.g. SPOIL_DETECTED")
+    message: str = Field(..., description="Human-readable explanation")
+    details: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ErrorEnvelope(BaseModel):
+    error: ErrorDetail
+
+
+# ---------------------------------------------------------------------------
+# Guardrails
+# ---------------------------------------------------------------------------
+class InputCheckRequest(BaseModel):
+    text: str = Field(..., description="Raw user problem / message text")
+    attempt: Optional[str] = Field(
+        default=None, description="Optional prior failed attempt from the kid"
+    )
+    request_id: Optional[str] = None
+
+
+class GuardrailFinding(BaseModel):
+    rule: str = Field(..., description="Rule / check id that fired")
+    severity: str = Field(..., description="info | warn | block")
+    message: str
+
+
+class InputCheckResponse(BaseModel):
+    allowed: bool
+    # why it was blocked (empty when allowed)
+    reason_code: Optional[str] = Field(
+        default=None,
+        description="OFF_TOPIC | INJECTION | ANSWER_HUNTING | UNSAFE | None",
+    )
+    # A polite, guiding refusal to show the kid when allowed=False.
+    refusal_message: Optional[str] = None
+    findings: List[GuardrailFinding] = Field(default_factory=list)
+    # true when the LLM judge (not just rules) was consulted
+    judge_used: bool = False
+    request_id: Optional[str] = None
+
+
+class OutputCheckRequest(BaseModel):
+    """Anti-spoil audit of a generated session before it reaches the kid."""
+
+    problem_text: str
+    hints: List[str] = Field(default_factory=list)
+    practice_twins: List[str] = Field(
+        default_factory=list, description="Twin problem texts (NOT their answers)"
+    )
+    parent_answer: str = Field(..., description="The final answer, kept parent-only")
+    request_id: Optional[str] = None
+
+
+class OutputCheckResponse(BaseModel):
+    passed: bool = Field(..., description="True when no spoiler leaked into hints/twins")
+    reason_code: Optional[str] = Field(
+        default=None, description="SPOIL_DETECTED | FULL_SOLUTION | None"
+    )
+    findings: List[GuardrailFinding] = Field(default_factory=list)
+    judge_used: bool = False
+    request_id: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Intake: parsed problem + vision + RAG context
+# ---------------------------------------------------------------------------
+class ParsedProblem(BaseModel):
+    problem_text: str
+    skill: str = Field(
+        ..., description="Canonical skills.yaml key, or 'unknown' for fallback"
+    )
+    attempt: Optional[str] = None
+
+
+class VisionResult(BaseModel):
+    label: str = Field(..., description="printed | handwritten | not_math")
+    confidence: float = 0.0
+    ocr_text: Optional[str] = Field(
+        default=None, description="Only populated for the printed path"
+    )
+
+
+class RagChunk(BaseModel):
+    doc_id: str
+    text: str
+    skill: Optional[str] = None
+    doc_type: Optional[str] = Field(
+        default=None, description="playbook | misconception | twin_template"
+    )
+    score: float = 0.0
+
+
+class RagContext(BaseModel):
+    """Produced by n8n's RAG call and passed INTO session. Session never
+    calls RAG itself."""
+
+    chunks: List[RagChunk] = Field(default_factory=list)
+    score: float = Field(
+        default=0.0, description="Top / aggregate relevance score for the query"
+    )
+    skill: Optional[str] = Field(
+        default=None, description="Normalized skill key inferred by RAG"
+    )
+
+
+class RagQueryRequest(BaseModel):
+    problem_text: str
+    skill: Optional[str] = None
+    top_k: int = 4
+    request_id: Optional[str] = None
+    student_grade: Optional[int] = Field(
+        default=None,
+        description=(
+            "Optional student grade (e.g. 5–9). Soft re-rank boost only — "
+            "not a hard filter. Callers that omit it behave as before."
+        ),
+    )
+
+
+class RagQueryResponse(RagContext):
+    request_id: Optional[str] = None
+
+
+class SkillClassifyRequest(BaseModel):
+    text: str = Field(..., description="Problem text (typed or OCR'd)")
+    request_id: Optional[str] = None
+
+
+class SkillClassifyResponse(BaseModel):
+    skill: str = Field(
+        ...,
+        description="Canonical skills.yaml key, or 'unknown'",
+    )
+    confidence: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Classifier confidence in [0, 1]",
+    )
+    method: str = Field(
+        default="rules",
+        description="How the skill was chosen: rules | llm | unknown",
+    )
+    request_id: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Session (product core)
+# ---------------------------------------------------------------------------
+class Grounding(str, Enum):
+    rag = "rag"
+    generic_fallback = "generic_fallback"
+
+
+class Hint(BaseModel):
+    level: int = Field(..., ge=1, le=3)
+    text: str
+
+
+class PracticeTwin(BaseModel):
+    problem_text: str
+    parent_answer: str = Field(..., description="Answer to the twin, parent-only")
+
+
+class SessionBuildRequest(BaseModel):
+    parsed_problem: ParsedProblem
+    rag_context: RagContext = Field(default_factory=RagContext)
+    vision_result: Optional[VisionResult] = None
+    request_id: Optional[str] = None
+
+
+class SessionResponse(BaseModel):
+    session_id: str
+    skill: str
+    problem_text: str
+    hints: List[Hint]
+    practice_twins: List[PracticeTwin]
+    parent_answer: str
+    teaching_notes: str = ""
+    misconceptions_used: List[str] = Field(default_factory=list)
+    spoil_check_passed: bool = True
+    rag_hit: bool = False
+    grounding: Grounding = Grounding.generic_fallback
+    request_id: Optional[str] = None

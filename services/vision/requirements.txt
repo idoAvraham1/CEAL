@@ -1,0 +1,11 @@
+# Vision service — pinned. Route A: local OCR heuristic, NO torch.
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+pydantic==2.7.4
+python-multipart==0.0.9
+httpx==0.27.0
+pytest==8.2.2
+# OCR (analyzer) + classifier signal. Tesseract is a system binary (installed
+# in the Dockerfile via apt) driven by pytesseract; Pillow decodes the upload.
+pytesseract==0.3.10
+pillow==10.3.0

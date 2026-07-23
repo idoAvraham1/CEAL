@@ -1,0 +1,177 @@
+"""The CEAL session LangGraph.
+
+Nodes (see docs/langgraph.md):
+  normalize_problem -> resolve_skill -> select_grounding
+  -> generate_parent_answer -> generate_hints -> generate_twins
+  -> anti_spoil_self_check --(regen once if leak)--> generate_hints
+                            --(ok)--> package_session
+
+This service NEVER calls RAG. It only uses the rag_context passed in. All LLM
+work goes through the injected ContentGenerator (shared/llm.py under the hood).
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional, TypedDict
+
+from langgraph.graph import END, StateGraph
+
+from shared.skills import UNKNOWN_SKILL, normalize_skill
+
+from .config import settings
+from .generator import ContentGenerator
+from .spoilcheck import self_check
+
+log = logging.getLogger("session.graph")
+
+
+class SessionState(TypedDict, total=False):
+    request_id: str
+    session_id: str
+    # inputs
+    raw_problem_text: str
+    skill_in: str
+    attempt: Optional[str]
+    rag_chunks: List[Dict[str, Any]]
+    rag_score: float
+    rag_skill_hint: Optional[str]
+    # derived
+    problem_text: str
+    skill: str
+    grounding: str
+    rag_hit: bool
+    grounding_context: str
+    # generated
+    parent_answer: str
+    worked_solution: str
+    hints: List[Dict[str, Any]]
+    teaching_notes: str
+    misconceptions_used: List[str]
+    twins: List[Dict[str, str]]
+    # control
+    spoil_check_passed: bool
+    spoil_findings: List[str]
+    regen_count: int
+
+
+def _fallback_playbook() -> str:
+    path = Path(settings.fallback_dir) / "generic_playbook.md"
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:  # pragma: no cover
+        return "Use a general understand/plan/do hint ladder. Keep the answer parent-only."
+
+
+def build_graph(generator: ContentGenerator):
+    """Compile the session graph bound to a specific content generator."""
+
+    def normalize_problem(state: SessionState) -> SessionState:
+        text = " ".join((state.get("raw_problem_text") or "").split())
+        return {"problem_text": text, "regen_count": 0,
+                "session_id": str(uuid.uuid4())}
+
+    def resolve_skill(state: SessionState) -> SessionState:
+        skill = normalize_skill(state.get("skill_in"))
+        if skill == UNKNOWN_SKILL and state.get("rag_skill_hint"):
+            skill = normalize_skill(state["rag_skill_hint"])
+        return {"skill": skill}
+
+    def select_grounding(state: SessionState) -> SessionState:
+        chunks = state.get("rag_chunks") or []
+        score = float(state.get("rag_score") or 0.0)
+        if chunks and score >= settings.score_threshold:
+            # Use up to 3 chunks (playbook + misconception + twin template).
+            ctx = "\n\n".join(c.get("text", "") for c in chunks[:3])
+            return {"grounding": "rag", "rag_hit": True, "grounding_context": ctx}
+        return {"grounding": "generic_fallback", "rag_hit": False,
+                "grounding_context": _fallback_playbook()}
+
+    def generate_parent_answer(state: SessionState) -> SessionState:
+        data = generator.parent_answer(
+            problem_text=state["problem_text"], skill=state["skill"],
+            grounding_context=state["grounding_context"],
+        )
+        return {"parent_answer": str(data.get("parent_answer", "")).strip(),
+                "worked_solution": str(data.get("worked_solution", "")).strip()}
+
+    def generate_hints(state: SessionState) -> SessionState:
+        data = generator.hints(
+            problem_text=state["problem_text"], skill=state["skill"],
+            attempt=state.get("attempt") or "", grounding_context=state["grounding_context"],
+        )
+        hints = data.get("hints", [])
+        # normalize to {level, text} and cap to configured count
+        norm = []
+        for i, h in enumerate(hints[: settings.num_hints], start=1):
+            if isinstance(h, dict):
+                norm.append({"level": h.get("level", i), "text": str(h.get("text", "")).strip()})
+            else:
+                norm.append({"level": i, "text": str(h).strip()})
+        return {"hints": norm,
+                "teaching_notes": str(data.get("teaching_notes", "")).strip(),
+                "misconceptions_used": list(data.get("misconceptions_used", []))}
+
+    def generate_twins(state: SessionState) -> SessionState:
+        twins = generator.twins(
+            problem_text=state["problem_text"], skill=state["skill"],
+            grounding_context=state["grounding_context"],
+        )
+        norm = [
+            {"problem_text": str(t.get("problem_text", "")).strip(),
+             "parent_answer": str(t.get("parent_answer", "")).strip()}
+            for t in twins[: settings.num_twins]
+        ]
+        return {"twins": norm}
+
+    def anti_spoil_self_check(state: SessionState) -> SessionState:
+        hint_texts = [h["text"] for h in state.get("hints", [])]
+        twin_texts = [t["problem_text"] for t in state.get("twins", [])]
+        passed, findings = self_check(
+            state["problem_text"], hint_texts, twin_texts, state.get("parent_answer", "")
+        )
+        return {"spoil_check_passed": passed, "spoil_findings": findings}
+
+    def route_after_check(state: SessionState) -> str:
+        if state.get("spoil_check_passed"):
+            return "done"
+        if state.get("regen_count", 0) < settings.max_regens:
+            return "regen"
+        return "done"  # give up regenerating; packaged with spoil_check_passed=False
+
+    def bump_regen(state: SessionState) -> SessionState:
+        log.info("regenerating hints after spoiler: %s", state.get("spoil_findings"))
+        return {"regen_count": state.get("regen_count", 0) + 1}
+
+    def package_session(state: SessionState) -> SessionState:
+        # Terminal node; the builder reads the final state. LangGraph requires a
+        # node to write at least one channel, so echo the session id.
+        return {"session_id": state.get("session_id", str(uuid.uuid4()))}
+
+    g = StateGraph(SessionState)
+    g.add_node("normalize_problem", normalize_problem)
+    g.add_node("resolve_skill", resolve_skill)
+    g.add_node("select_grounding", select_grounding)
+    g.add_node("generate_parent_answer", generate_parent_answer)
+    g.add_node("generate_hints", generate_hints)
+    g.add_node("generate_twins", generate_twins)
+    g.add_node("anti_spoil_self_check", anti_spoil_self_check)
+    g.add_node("bump_regen", bump_regen)
+    g.add_node("package_session", package_session)
+
+    g.set_entry_point("normalize_problem")
+    g.add_edge("normalize_problem", "resolve_skill")
+    g.add_edge("resolve_skill", "select_grounding")
+    g.add_edge("select_grounding", "generate_parent_answer")
+    g.add_edge("generate_parent_answer", "generate_hints")
+    g.add_edge("generate_hints", "generate_twins")
+    g.add_edge("generate_twins", "anti_spoil_self_check")
+    g.add_conditional_edges(
+        "anti_spoil_self_check", route_after_check,
+        {"regen": "bump_regen", "done": "package_session"},
+    )
+    g.add_edge("bump_regen", "generate_hints")
+    g.add_edge("package_session", END)
+    return g.compile()

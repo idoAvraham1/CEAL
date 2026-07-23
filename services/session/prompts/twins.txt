@@ -1,0 +1,13 @@
+Create {num_twins} PRACTICE TWIN problems: same skill and difficulty as the
+original, but with different numbers/wording so the student can practice.
+
+SKILL: {skill}
+ORIGINAL PROBLEM: {problem_text}
+GROUNDING NOTES (twin template to follow):
+{grounding_context}
+
+For each twin, give its own correct answer for the PARENT view. The twin
+problem_text MUST NOT contain its answer.
+
+Reply with STRICT JSON:
+{{"twins": [{{"problem_text": "...", "parent_answer": "..."}}, ...]}}

@@ -1,0 +1,252 @@
+# CEAL RAG corpus — skill PLAYBOOKS (coaching strategy, hint ladder, no spoilers).
+# doc_type: playbook. Every `skill` MUST be a key in shared/skills.yaml.
+# Text describes HOW to coach the skill with a 3-level hint ladder that never
+# states the final answer.
+
+- id: pb_percent_of_number
+  skill: percent_of_number
+  doc_type: playbook
+  title: Coaching "percent of a number"
+  text: >
+    Goal: find a percent of a quantity. Hint ladder. Level 1: remind that
+    "percent" means "per hundred", so a percent can be written as a fraction
+    over 100 or as a decimal. Level 2: guide the student to convert the percent
+    to a decimal (divide by 100) or to a friendly fraction like 1/2, 1/4, 1/10.
+    Level 3: prompt them to multiply that decimal or fraction by the whole
+    amount, and to check whether the result is reasonable (10% is a tenth, 50%
+    is half). Never state the product; let the student compute it.
+
+- id: pb_percent_change
+  skill: percent_change
+  doc_type: playbook
+  title: Coaching percent increase, decrease and discounts
+  text: >
+    Goal: increase or decrease a price by a percent (discount, markup, tax).
+    Level 1: identify the original amount and the percent, and whether it goes
+    up or down. Level 2: coach finding the change amount = percent of the
+    original, using the percent-of-a-number method. Level 3: prompt them to add
+    the change for an increase, or subtract it for a discount, and sanity-check
+    (a 25% discount should leave three quarters of the price). Do not reveal the
+    final price.
+
+- id: pb_fraction_operations
+  skill: fraction_operations
+  doc_type: playbook
+  title: Coaching add, subtract, multiply and divide fractions
+  text: >
+    Goal: operate on fractions. Level 1: ask which operation it is, because the
+    rules differ. Level 2 for addition/subtraction: guide toward a common
+    denominator before combining numerators; for multiplication: multiply
+    numerators and denominators; for division: multiply by the reciprocal.
+    Level 3: remind them to simplify the result and, for mixed numbers, convert
+    to improper fractions first. Never give the simplified answer.
+
+- id: pb_long_division
+  skill: long_division
+  doc_type: playbook
+  title: Coaching long division with remainders
+  text: >
+    Goal: divide a multi-digit number. Level 1: set up divisor, dividend and
+    the "divide, multiply, subtract, bring down" cycle. Level 2: walk one cycle
+    on the leading digits and let the student continue the pattern. Level 3:
+    prompt them to keep going until no digits remain, and to express what is
+    left over as a remainder or a decimal. Do not compute the full quotient for
+    them.
+
+- id: pb_order_of_operations
+  skill: order_of_operations
+  doc_type: playbook
+  title: Coaching order of operations
+  text: >
+    Goal: evaluate an expression with mixed operations. Level 1: recall the
+    order — parentheses first, then exponents, then multiplication and division
+    left to right, then addition and subtraction left to right. Level 2: have
+    the student point to the operation that must happen first and rewrite the
+    expression one step shorter. Level 3: repeat the "one step shorter" process.
+    Never present the final value.
+
+- id: pb_linear_equations_one_variable
+  skill: linear_equations_one_variable
+  doc_type: playbook
+  title: Coaching linear equations in one variable
+  text: >
+    Goal: solve for x in a one-variable linear equation. Level 1: identify the
+    goal of isolating x and the idea of keeping both sides balanced. Level 2:
+    coach undoing addition/subtraction first (inverse operations on both sides),
+    then undoing multiplication/division. Level 3: prompt substituting the
+    candidate value back to check both sides are equal. Never state the solution
+    value.
+
+- id: pb_ratio_and_proportion
+  skill: ratio_and_proportion
+  doc_type: playbook
+  title: Coaching ratios, rates and proportions
+  text: >
+    Goal: reason with ratios and proportions. Level 1: write the ratio clearly
+    and identify the known and unknown parts. Level 2: guide toward a unit rate
+    (divide to get "per one") or setting up equivalent fractions. Level 3:
+    prompt cross-multiplication or scaling the unit rate up to the needed
+    amount, then a reasonableness check. Do not reveal the missing value.
+
+- id: pb_perimeter_and_area
+  skill: perimeter_and_area
+  doc_type: playbook
+  title: Coaching perimeter and area of polygons
+  text: >
+    Goal: find perimeter or area. Level 1: separate the two ideas — perimeter is
+    the distance around (add the sides), area is the space inside (a product of
+    dimensions). Level 2: recall the right formula (rectangle area = length ×
+    width, triangle area = half × base × height) and identify each measurement
+    in the problem. Level 3: prompt substituting the numbers and attaching the
+    correct units (squared for area). Never give the numeric result.
+
+- id: pb_pythagorean_theorem
+  skill: pythagorean_theorem
+  doc_type: playbook
+  title: Coaching the Pythagorean theorem
+  text: >
+    Goal: find a missing side of a right triangle. Level 1: confirm it is a
+    right triangle and identify the hypotenuse (opposite the right angle).
+    Level 2: recall a squared plus b squared equals c squared, and place the
+    known sides correctly (the hypotenuse is c). Level 3: prompt isolating the
+    unknown by subtracting when a leg is missing, then taking the square root.
+    Do not state the side length.
+
+- id: pb_statistics_measures
+  skill: statistics_measures
+  doc_type: playbook
+  title: Coaching mean, median, mode and range
+  text: >
+    Goal: compute a measure of a data set. Level 1: clarify which measure is
+    asked — mean (average), median (middle), mode (most frequent), range (max
+    minus min). Level 2: for the mean, guide adding all values and dividing by
+    the count; for the median, order the data first. Level 3: prompt carrying
+    out the last step and checking the value sits within the data. Never give
+    the final statistic.
+
+- id: pb_basic_probability
+  skill: basic_probability
+  doc_type: playbook
+  title: Coaching basic probability of simple events
+  text: >
+    Goal: find the probability of a simple event. Level 1: define probability as
+    favorable outcomes over total equally-likely outcomes. Level 2: guide
+    counting the total outcomes and the favorable ones separately. Level 3:
+    prompt writing the fraction and simplifying, and checking it is between 0 and
+    1. Do not state the probability.
+
+- id: pb_exponents_and_powers
+  skill: exponents_and_powers
+  doc_type: playbook
+  title: Coaching exponent rules and powers
+  text: >
+    Goal: simplify expressions with exponents. Level 1: recall that an exponent
+    is repeated multiplication of the same base. Level 2: guide the relevant
+    rule — same base multiply add exponents, divide subtract exponents, power of
+    a power multiply exponents. Level 3: prompt applying the rule and evaluating
+    only if asked. Never present the simplified power's value.
+
+- id: pb_negative_numbers
+  skill: negative_numbers
+  doc_type: playbook
+  title: Coaching integers and negative numbers
+  text: >
+    Goal: operate with negative numbers. Level 1: picture a number line and the
+    meaning of the sign. Level 2: coach the sign rules — adding a negative moves
+    left, subtracting a negative moves right, and a product/quotient of two
+    negatives is positive. Level 3: prompt applying the rule and checking the
+    sign of the result. Do not compute the final value.
+
+- id: pb_gcd_lcm
+  skill: gcd_lcm
+  doc_type: playbook
+  title: Coaching greatest common divisor and least common multiple
+  text: >
+    Goal: find the GCD or LCM of numbers. Level 1: distinguish the two — GCD is
+    the largest number dividing both, LCM is the smallest number both divide
+    into. Level 2: guide listing factors (for GCD) or multiples (for LCM), or
+    using prime factorization. Level 3: prompt picking the right extreme (the
+    greatest common factor, or the least common multiple). Never state the
+    number.
+
+- id: pb_circle_geometry
+  skill: circle_geometry
+  doc_type: playbook
+  title: Coaching circle circumference and area
+  text: >
+    Goal: find circumference or area of a circle. Level 1: identify whether the
+    radius or diameter is given (diameter is twice the radius). Level 2: recall
+    circumference = 2 × pi × radius, area = pi × radius squared, and pick the one
+    that matches the question. Level 3: prompt substituting the radius and using
+    an approximation of pi if a number is required. Do not give the result.
+
+# ---- Primary-scope playbooks added for Israeli grades 5–9 coverage ----
+
+- id: pb_decimal_operations
+  skill: decimal_operations
+  doc_type: playbook
+  title: Coaching operations with decimals
+  text: >
+    Goal: add, subtract, multiply or divide decimal numbers. Level 1: line up
+    the decimal points for addition/subtraction, and count decimal places for
+    multiplication. Level 2: guide converting to fractions or shifting the
+    decimal when dividing by powers of ten. Level 3: prompt estimating first
+    (is the answer bigger or smaller than a nearby whole-number calculation?)
+    then computing carefully. Never state the final decimal result.
+
+- id: pb_algebraic_expressions
+  skill: algebraic_expressions
+  doc_type: playbook
+  title: Coaching algebraic expressions
+  text: >
+    Goal: simplify or evaluate an algebraic expression. Level 1: identify like
+    terms and what the variable stands for if a value is given. Level 2: coach
+    combining like terms or substituting the given value carefully with
+    parentheses. Level 3: prompt order of operations after substitution, and a
+    check that units/signs still make sense. Do not give the simplified value.
+
+- id: pb_angles_and_triangles
+  skill: angles_and_triangles
+  doc_type: playbook
+  title: Coaching angles and triangle properties
+  text: >
+    Goal: find a missing angle using triangle or parallel-line facts. Level 1:
+    recall that angles in a triangle sum to 180 degrees, and name the angle
+    relationship if lines are parallel (alternate, corresponding, co-interior).
+    Level 2: guide writing an equation that uses those facts. Level 3: prompt
+    solving for the unknown angle and checking the sum or relationship. Never
+    state the degree measure.
+
+- id: pb_similar_triangles
+  skill: similar_triangles
+  doc_type: playbook
+  title: Coaching similar triangles
+  text: >
+    Goal: use similarity to find a missing side. Level 1: confirm the triangles
+    are similar (AA or stated) and match corresponding sides. Level 2: set up a
+    proportion of corresponding sides. Level 3: prompt solving the proportion
+    (cross-multiply or scale factor) and checking the ratio is consistent. Do
+    not reveal the missing length.
+
+- id: pb_square_roots
+  skill: square_roots
+  doc_type: playbook
+  title: Coaching square roots
+  text: >
+    Goal: simplify or evaluate a square root. Level 1: recall that a square root
+    asks for a number that multiplies by itself to give the radicand. Level 2:
+    guide factoring out perfect-square factors or recognizing perfect squares.
+    Level 3: prompt simplifying the radical or estimating between two integers
+    if exact is not required. Never state the final simplified value alone.
+
+- id: pb_linear_functions_and_graphs
+  skill: linear_functions_and_graphs
+  doc_type: playbook
+  title: Coaching linear functions and graphs
+  text: >
+    Goal: work with y = mx + b, slope, or a straight-line graph. Level 1:
+    identify slope (rise over run) and y-intercept from the equation or graph.
+    Level 2: guide finding slope from two points, or plotting using intercept
+    and slope. Level 3: prompt writing or reading the equation and checking one
+    known point lies on the line. Do not give the finished equation or slope
+    value as a spoiler.

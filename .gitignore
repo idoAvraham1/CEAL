@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Env / secrets (keep *.example templates; never commit real keys)
+.env
+**/.env
+*.env
+!.env.example
+!**/.env.example
+
+# RAG / vision artifacts
+services/rag/.chroma/
+services/rag/chroma_db/
+services/rag/evals/reports/*
+!services/rag/evals/reports/sample_report.md
+services/vision/checkpoints/*.pt
+services/vision/data/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

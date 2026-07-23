@@ -1,0 +1,292 @@
+{
+  "name": "CEAL",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ceal-session",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-960, 320],
+      "webhookId": "ceal-session"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-image",
+              "leftValue": "={{ $binary && $binary.file ? true : false }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "IF Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-760, 320]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Typed path: text comes straight from the request body.\nconst body = ($json.body ?? $json) || {};\nconst text = (body.text ?? body.problem_text ?? '').toString();\nconst attempt = body.attempt ?? null;\nconst request_id = 'ceal-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt } }];"
+      },
+      "id": "00000000-0000-0000-0000-000000000003",
+      "name": "Prep Typed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-560, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8002/v1/analyse",
+        "contentType": "multipart-form-data",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "parameterType": "formBinaryData", "name": "file", "inputDataFieldName": "file" }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "00000000-0000-0000-0000-000000000004",
+      "name": "Vision Analyse",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-560, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-printed",
+              "leftValue": "={{ $json.label }}",
+              "rightValue": "printed",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000005",
+      "name": "IF Printed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-360, 180]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Printed image path: problem text comes from OCR (Vision Analyse.ocr_text).\nconst analyse = $json;\nconst text = (analyse.ocr_text || '').toString();\nconst attempt = (($('Webhook').item.json.body) || {}).attempt ?? null;\nconst request_id = 'ceal-img-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt } }];"
+      },
+      "id": "00000000-0000-0000-0000-000000000006",
+      "name": "Prep From OCR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-160, 60]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"allowed\": false, \"reason_code\": \"HANDWRITTEN\", \"refusal\": \"I can't read handwritten math yet. Please type your problem using the math keyboard and I'll coach you through it with hints!\", \"vision\": { \"label\": $json.label, \"confidence\": $json.confidence } } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000007",
+      "name": "Respond Retype",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [-160, 300]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Convergence: package text for guardrails then skill classification.\nconst src = $json;\nconst text = (src.text || '').toString();\nconst attempt = src.attempt ?? null;\nconst request_id = src.request_id;\nreturn [{ json: { request_id, text, attempt } }];"
+      },
+      "id": "00000000-0000-0000-0000-000000000010",
+      "name": "Prep Problem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [40, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8001/v1/input/check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.text, \"attempt\": $json.attempt, \"request_id\": $json.request_id } }}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "00000000-0000-0000-0000-000000000009",
+      "name": "Guardrails Input",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-allowed",
+              "leftValue": "={{ $json.allowed }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-00000000000a",
+      "name": "IF Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"allowed\": false, \"reason_code\": $json.reason_code, \"refusal\": $json.refusal_message } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "name": "Respond Refusal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [640, 480]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/v1/classify-skill",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $('Prep Problem').item.json.text, \"request_id\": $('Prep Problem').item.json.request_id } }}",
+        "options": { "timeout": 30000 }
+      },
+      "id": "00000000-0000-0000-0000-000000000011",
+      "name": "Classify Skill",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [640, 200]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Attach classified skill onto parsed_problem for RAG + session.\nconst prep = $('Prep Problem').item.json;\nconst cls = $json;\nconst skill = (cls.skill || 'unknown').toString();\nreturn [{\n  json: {\n    request_id: prep.request_id,\n    text: prep.text,\n    skill_confidence: cls.confidence ?? null,\n    skill_method: cls.method ?? null,\n    parsed_problem: {\n      problem_text: prep.text,\n      skill,\n      attempt: prep.attempt ?? null,\n    },\n  },\n}];"
+      },
+      "id": "00000000-0000-0000-0000-000000000008",
+      "name": "Parse Problem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [840, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/v1/query",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"problem_text\": $('Parse Problem').item.json.parsed_problem.problem_text, \"skill\": $('Parse Problem').item.json.parsed_problem.skill, \"top_k\": 4, \"request_id\": $('Parse Problem').item.json.request_id } }}",
+        "options": { "timeout": 20000 }
+      },
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "name": "RAG Query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8004/v1/build",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"parsed_problem\": $('Parse Problem').item.json.parsed_problem, \"rag_context\": { \"chunks\": $json.chunks, \"score\": $json.score, \"skill\": $json.skill }, \"request_id\": $('Parse Problem').item.json.request_id } }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "00000000-0000-0000-0000-00000000000d",
+      "name": "Build Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8001/v1/output/check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"problem_text\": $json.problem_text, \"hints\": $json.hints.map(h => h.text), \"practice_twins\": $json.practice_twins.map(t => t.problem_text), \"parent_answer\": $json.parent_answer, \"request_id\": $json.request_id } }}",
+        "options": { "timeout": 20000 }
+      },
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "name": "Guardrails Output",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $json.passed, \"reason_code\": $json.reason_code } } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-00000000000f",
+      "name": "Respond Session",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1640, 200]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "IF Image?", "type": "main", "index": 0 }]] },
+    "IF Image?": {
+      "main": [
+        [{ "node": "Vision Analyse", "type": "main", "index": 0 }],
+        [{ "node": "Prep Typed", "type": "main", "index": 0 }]
+      ]
+    },
+    "Vision Analyse": { "main": [[{ "node": "IF Printed?", "type": "main", "index": 0 }]] },
+    "IF Printed?": {
+      "main": [
+        [{ "node": "Prep From OCR", "type": "main", "index": 0 }],
+        [{ "node": "Respond Retype", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prep Typed": { "main": [[{ "node": "Prep Problem", "type": "main", "index": 0 }]] },
+    "Prep From OCR": { "main": [[{ "node": "Prep Problem", "type": "main", "index": 0 }]] },
+    "Prep Problem": { "main": [[{ "node": "Guardrails Input", "type": "main", "index": 0 }]] },
+    "Guardrails Input": { "main": [[{ "node": "IF Allowed?", "type": "main", "index": 0 }]] },
+    "IF Allowed?": {
+      "main": [
+        [{ "node": "Classify Skill", "type": "main", "index": 0 }],
+        [{ "node": "Respond Refusal", "type": "main", "index": 0 }]
+      ]
+    },
+    "Classify Skill": { "main": [[{ "node": "Parse Problem", "type": "main", "index": 0 }]] },
+    "Parse Problem": { "main": [[{ "node": "RAG Query", "type": "main", "index": 0 }]] },
+    "RAG Query": { "main": [[{ "node": "Build Session", "type": "main", "index": 0 }]] },
+    "Build Session": { "main": [[{ "node": "Guardrails Output", "type": "main", "index": 0 }]] },
+    "Guardrails Output": { "main": [[{ "node": "Respond Session", "type": "main", "index": 0 }]] }
+  }
+}

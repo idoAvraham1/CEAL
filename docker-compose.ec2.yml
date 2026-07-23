@@ -1,0 +1,19 @@
+# EC2 overlay: internal-only networking.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ec2.yml up -d
+#
+# This overlay removes the published API ports so guardrails/vision/rag/session
+# are reachable ONLY on the internal `ceal` Docker network (by container DNS
+# name, e.g. http://rag:8003). Self-host n8n on the same host and expose ONLY
+# the n8n webhook (+ SSH) via the security group.
+#
+# `ports: []` overrides the published ports from the base compose file.
+services:
+  guardrails:
+    ports: []
+  vision:
+    ports: []
+  rag:
+    ports: []
+  session:
+    ports: []

@@ -1,0 +1,73 @@
+# CEAL local dev compose.
+#
+# Local: publishes 8001-8004 on localhost so you can curl/Postman each service
+# and wire n8n to http://localhost:800x (or http://host.docker.internal:800x
+# when n8n itself runs in Docker).
+#
+# EC2 later: use docker-compose.ec2.yml overlay to DROP the published ports so
+# services are reachable only on the internal `ceal` network; only the n8n
+# webhook is exposed publicly. See docs/contracts.md + README.
+#
+# Every service mounts ../shared read-only and sets PYTHONPATH so the frozen
+# contracts + skills.yaml are a single source of truth (no copy drift).
+
+services:
+  guardrails:
+    build:
+      context: .
+      dockerfile: services/guardrails/Dockerfile
+    image: ceal/guardrails
+    env_file: services/guardrails/.env
+    environment:
+      SKILLS_YAML_PATH: /app/shared/skills.yaml
+    ports:
+      - "8001:8001"
+    networks: [ceal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8001/healthz'); "]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  vision:
+    build:
+      context: .
+      dockerfile: services/vision/Dockerfile
+    image: ceal/vision
+    env_file: services/vision/.env
+    environment:
+      SKILLS_YAML_PATH: /app/shared/skills.yaml
+    ports:
+      - "8002:8002"
+    networks: [ceal]
+
+  rag:
+    build:
+      context: .
+      dockerfile: services/rag/Dockerfile
+    image: ceal/rag
+    env_file: services/rag/.env
+    environment:
+      SKILLS_YAML_PATH: /app/shared/skills.yaml
+    ports:
+      - "8003:8003"
+    networks: [ceal]
+
+  session:
+    build:
+      context: .
+      dockerfile: services/session/Dockerfile
+    image: ceal/session
+    env_file: services/session/.env
+    environment:
+      SKILLS_YAML_PATH: /app/shared/skills.yaml
+      # Session talks to guardrails for the output anti-spoil audit only.
+      GUARDRAILS_URL: http://guardrails:8001
+    ports:
+      - "8004:8004"
+    depends_on: [guardrails]
+    networks: [ceal]
+
+networks:
+  ceal:
+    driver: bridge

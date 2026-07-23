@@ -1,0 +1,128 @@
+# CEAL RAG corpus — practice TWIN TEMPLATES (parameterized generators).
+# doc_type: twin_template. Every `skill` MUST be a key in shared/skills.yaml.
+# Text describes how to generate a same-skill practice problem with different
+# numbers (the session fills in concrete values and computes the parent answer).
+
+- id: tw_percent_of_number
+  skill: percent_of_number
+  doc_type: twin_template
+  title: Percent-of-a-number twin
+  text: >
+    Template: "What is P% of N?" Choose a friendly percent P in {5,10,20,25,50}
+    and a whole number N divisible enough to stay clean. Keep the same single
+    skill; vary P and N so the student re-practices converting and multiplying.
+
+- id: tw_percent_change
+  skill: percent_change
+  doc_type: twin_template
+  title: Percent-change twin
+  text: >
+    Template: "An item costs C and is P% off/on. Find the new price." Vary the
+    base C and percent P and alternate between discount and increase so the
+    student practices choosing add vs subtract.
+
+- id: tw_fraction_operations
+  skill: fraction_operations
+  doc_type: twin_template
+  title: Fraction-operation twin
+  text: >
+    Template: "Compute a/b OP c/d." Vary the operation and denominators,
+    sometimes sharing a factor to practice common denominators and sometimes
+    coprime to force finding one.
+
+- id: tw_long_division
+  skill: long_division
+  doc_type: twin_template
+  title: Long-division twin
+  text: >
+    Template: "Divide a three- or four-digit number by a one- or two-digit
+    divisor." Vary whether the division is exact or leaves a remainder.
+
+- id: tw_order_of_operations
+  skill: order_of_operations
+  doc_type: twin_template
+  title: Order-of-operations twin
+  text: >
+    Template: "Evaluate an expression mixing +, -, ×, ÷ and parentheses." Vary
+    the placement of parentheses so the required first step changes.
+
+- id: tw_linear_equations_one_variable
+  skill: linear_equations_one_variable
+  doc_type: twin_template
+  title: Linear-equation twin
+  text: >
+    Template: "Solve a·x + b = c." Vary coefficients, sometimes needing two
+    steps, sometimes with the variable on both sides.
+
+- id: tw_ratio_and_proportion
+  skill: ratio_and_proportion
+  doc_type: twin_template
+  title: Ratio/proportion twin
+  text: >
+    Template: "If x items cost/require y, how much for z?" Vary the quantities so
+    the unit-rate step stays central.
+
+- id: tw_perimeter_and_area
+  skill: perimeter_and_area
+  doc_type: twin_template
+  title: Perimeter/area twin
+  text: >
+    Template: "Find the perimeter or area of a rectangle/triangle with given
+    dimensions." Vary the shape and which quantity is asked.
+
+- id: tw_pythagorean_theorem
+  skill: pythagorean_theorem
+  doc_type: twin_template
+  title: Pythagorean twin
+  text: >
+    Template: "A right triangle has legs a and b (or leg a and hypotenuse c);
+    find the missing side." Use Pythagorean-friendly triples sometimes and
+    non-triples other times.
+
+- id: tw_statistics_measures
+  skill: statistics_measures
+  doc_type: twin_template
+  title: Statistics-measure twin
+  text: >
+    Template: "Given a small data set, find its mean/median/mode/range." Vary the
+    measure asked and whether the data is pre-sorted.
+
+- id: tw_basic_probability
+  skill: basic_probability
+  doc_type: twin_template
+  title: Probability twin
+  text: >
+    Template: "A bag/spinner/die has certain outcomes; find P(event)." Vary the
+    device and the favorable event.
+
+- id: tw_exponents_and_powers
+  skill: exponents_and_powers
+  doc_type: twin_template
+  title: Exponent twin
+  text: >
+    Template: "Simplify a product/quotient/power of powers with the same base."
+    Vary which exponent rule is exercised.
+
+- id: tw_negative_numbers
+  skill: negative_numbers
+  doc_type: twin_template
+  title: Negative-number twin
+  text: >
+    Template: "Compute an expression mixing positive and negative integers."
+    Vary the operations to exercise each sign rule.
+
+- id: tw_gcd_lcm
+  skill: gcd_lcm
+  doc_type: twin_template
+  title: GCD/LCM twin
+  text: >
+    Template: "Find the GCD or LCM of two numbers." Vary whether the numbers
+    share factors and which of GCD/LCM is asked.
+
+- id: tw_circle_geometry
+  skill: circle_geometry
+  doc_type: twin_template
+  title: Circle twin
+  text: >
+    Template: "A circle has radius/diameter d; find its circumference or area."
+    Vary whether radius or diameter is given and which quantity is asked.
