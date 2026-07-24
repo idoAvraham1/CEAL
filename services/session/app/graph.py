@@ -2,7 +2,8 @@
 
 Nodes (see docs/langgraph.md):
   normalize_problem -> resolve_skill -> select_grounding
-  -> generate_parent_answer -> generate_hints -> generate_twins
+  -> generate_parent_answer -> [verify_answer?] -> diagnose_attempt
+  -> generate_hints -> generate_twins
   -> anti_spoil_self_check --(regen once if leak)--> generate_hints
                             --(ok)--> package_session
 
@@ -46,7 +47,9 @@ class SessionState(TypedDict, total=False):
     grounding_context: str
     # generated
     parent_answer: str
-    worked_solution: str
+    solution_steps: List[str]
+    concept_summary: str
+    diagnosis: Dict[str, Any]
     hints: List[Dict[str, Any]]
     teaching_notes: str
     misconceptions_used: List[str]
@@ -95,21 +98,59 @@ def build_graph(generator: ContentGenerator):
             grounding_context=state["grounding_context"],
         )
         return {"parent_answer": str(data.get("parent_answer", "")).strip(),
-                "worked_solution": str(data.get("worked_solution", "")).strip()}
+                "solution_steps": list(data.get("solution_steps", [])),
+                "concept_summary": str(data.get("concept_summary", "")).strip()}
+
+    def verify_answer(state: SessionState) -> SessionState:
+        data = generator.verify(
+            problem_text=state["problem_text"], skill=state["skill"],
+            parent_answer=state.get("parent_answer", ""),
+            solution_steps=state.get("solution_steps", []),
+        )
+        pa = str(data.get("parent_answer", "")).strip() or state.get("parent_answer", "")
+        steps = list(data.get("solution_steps", [])) or state.get("solution_steps", [])
+        if pa != state.get("parent_answer", ""):
+            log.info("verify_answer corrected parent answer: %r -> %r",
+                     state.get("parent_answer"), pa)
+        return {"parent_answer": pa, "solution_steps": steps}
+
+    def diagnose_attempt(state: SessionState) -> SessionState:
+        attempt = (state.get("attempt") or "").strip()
+        if not attempt:
+            return {"diagnosis": {"detected": False, "misconception": "",
+                                  "addressed_in_hint": 1}}
+        data = generator.diagnose(
+            problem_text=state["problem_text"], skill=state["skill"],
+            attempt=attempt, grounding_context=state["grounding_context"],
+        )
+        return {"diagnosis": {
+            "detected": bool(data.get("detected", False)),
+            "misconception": str(data.get("misconception", "")).strip(),
+            "addressed_in_hint": 1,
+        }}
 
     def generate_hints(state: SessionState) -> SessionState:
+        diag = state.get("diagnosis") or {}
+        misconception = diag.get("misconception", "") if diag.get("detected") else ""
         data = generator.hints(
             problem_text=state["problem_text"], skill=state["skill"],
-            attempt=state.get("attempt") or "", grounding_context=state["grounding_context"],
+            attempt=state.get("attempt") or "", misconception=misconception,
+            grounding_context=state["grounding_context"],
         )
         hints = data.get("hints", [])
-        # normalize to {level, text} and cap to configured count
+        # normalize to {level, text, targets_mistake} and cap to configured count
         norm = []
         for i, h in enumerate(hints[: settings.num_hints], start=1):
             if isinstance(h, dict):
-                norm.append({"level": h.get("level", i), "text": str(h.get("text", "")).strip()})
+                norm.append({"level": h.get("level", i),
+                             "text": str(h.get("text", "")).strip(),
+                             "targets_mistake": bool(h.get("targets_mistake", False))})
             else:
-                norm.append({"level": i, "text": str(h).strip()})
+                norm.append({"level": i, "text": str(h).strip(),
+                             "targets_mistake": False})
+        # If we diagnosed a mistake, guarantee hint 1 is flagged as targeting it.
+        if misconception and norm:
+            norm[0]["targets_mistake"] = True
         return {"hints": norm,
                 "teaching_notes": str(data.get("teaching_notes", "")).strip(),
                 "misconceptions_used": list(data.get("misconceptions_used", []))}
@@ -121,7 +162,8 @@ def build_graph(generator: ContentGenerator):
         )
         norm = [
             {"problem_text": str(t.get("problem_text", "")).strip(),
-             "parent_answer": str(t.get("parent_answer", "")).strip()}
+             "parent_answer": str(t.get("parent_answer", "")).strip(),
+             "difficulty": (str(t.get("difficulty", "")).strip() or None)}
             for t in twins[: settings.num_twins]
         ]
         return {"twins": norm}
@@ -129,6 +171,10 @@ def build_graph(generator: ContentGenerator):
     def anti_spoil_self_check(state: SessionState) -> SessionState:
         hint_texts = [h["text"] for h in state.get("hints", [])]
         twin_texts = [t["problem_text"] for t in state.get("twins", [])]
+        # The diagnosis misconception is kid-facing, so audit it too.
+        diag = state.get("diagnosis") or {}
+        if diag.get("detected") and diag.get("misconception"):
+            hint_texts = hint_texts + [diag["misconception"]]
         passed, findings = self_check(
             state["problem_text"], hint_texts, twin_texts, state.get("parent_answer", "")
         )
@@ -155,6 +201,9 @@ def build_graph(generator: ContentGenerator):
     g.add_node("resolve_skill", resolve_skill)
     g.add_node("select_grounding", select_grounding)
     g.add_node("generate_parent_answer", generate_parent_answer)
+    if settings.verify_answer:
+        g.add_node("verify_answer", verify_answer)
+    g.add_node("diagnose_attempt", diagnose_attempt)
     g.add_node("generate_hints", generate_hints)
     g.add_node("generate_twins", generate_twins)
     g.add_node("anti_spoil_self_check", anti_spoil_self_check)
@@ -165,7 +214,12 @@ def build_graph(generator: ContentGenerator):
     g.add_edge("normalize_problem", "resolve_skill")
     g.add_edge("resolve_skill", "select_grounding")
     g.add_edge("select_grounding", "generate_parent_answer")
-    g.add_edge("generate_parent_answer", "generate_hints")
+    if settings.verify_answer:
+        g.add_edge("generate_parent_answer", "verify_answer")
+        g.add_edge("verify_answer", "diagnose_attempt")
+    else:
+        g.add_edge("generate_parent_answer", "diagnose_attempt")
+    g.add_edge("diagnose_attempt", "generate_hints")
     g.add_edge("generate_hints", "generate_twins")
     g.add_edge("generate_twins", "anti_spoil_self_check")
     g.add_conditional_edges(

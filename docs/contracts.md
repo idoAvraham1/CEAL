@@ -78,9 +78,12 @@ Response `SessionResponse`:
   "session_id": "uuid",
   "skill": "percent_of_number",
   "problem_text": "...",
-  "hints": [ {"level":1,"text":"..."}, {"level":2,"text":"..."}, {"level":3,"text":"..."} ],
-  "practice_twins": [ {"problem_text":"...","parent_answer":"..."} ],
+  "hints": [ {"level":1,"text":"...","targets_mistake":true}, {"level":2,"text":"..."}, {"level":3,"text":"..."} ],
+  "practice_twins": [ {"problem_text":"...","parent_answer":"...","difficulty":"warm_up"} ],
   "parent_answer": "...",
+  "solution_steps": ["step 1 ...", "step 2 ...", "step 3 ..."],
+  "concept_summary": "...",
+  "diagnosis": { "detected": true, "misconception": "...", "addressed_in_hint": 1 },
   "teaching_notes": "...",
   "misconceptions_used": ["..."],
   "spoil_check_passed": true,
@@ -89,6 +92,16 @@ Response `SessionResponse`:
 }
 ```
 `grounding` ∈ `rag | generic_fallback`.
+
+**Additive fields (backward-compatible, all optional/defaulted):**
+- `hints[].targets_mistake` — `true` when the hint was tailored to the kid's prior attempt.
+- `practice_twins[].difficulty` — `warm_up | at_level | stretch | null`.
+- `solution_steps` — ordered worked solution. **Parent-only**; excluded from the
+  kid-facing anti-spoil surface; render behind the parent gate.
+- `concept_summary` — parent-facing concept/curriculum framing.
+- `diagnosis` — present **only** when the kid supplied `parsed_problem.attempt`
+  and a specific misconception was found; otherwise `null`. The kid-facing
+  `misconception` text is audited by the anti-spoil check (never leaks the answer).
 
 ## RAG query
 

@@ -24,6 +24,12 @@ class Settings:
     num_hints: int = int(os.getenv("SESSION_NUM_HINTS", "3"))
     num_twins: int = int(os.getenv("SESSION_NUM_TWINS", "2"))
 
+    # Independently re-derive & self-correct the parent answer (extra LLM call).
+    # The heavy session path is deliberately allowed to be expensive.
+    verify_answer: bool = os.getenv("SESSION_VERIFY_ANSWER", "true").lower() in {
+        "1", "true", "yes", "on",
+    }
+
     # Regenerate hints at most this many times if the self-check finds a spoiler.
     max_regens: int = int(os.getenv("SESSION_MAX_REGENS", "1"))
 

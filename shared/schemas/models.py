@@ -172,11 +172,34 @@ class Grounding(str, Enum):
 class Hint(BaseModel):
     level: int = Field(..., ge=1, le=3)
     text: str
+    targets_mistake: bool = Field(
+        default=False,
+        description="True when this hint was tailored to the kid's prior attempt",
+    )
 
 
 class PracticeTwin(BaseModel):
     problem_text: str
     parent_answer: str = Field(..., description="Answer to the twin, parent-only")
+    difficulty: Optional[str] = Field(
+        default=None, description="warm_up | at_level | stretch (optional tier label)"
+    )
+
+
+class Diagnosis(BaseModel):
+    """Reaction to the kid's optional prior attempt. Kid-facing `misconception`
+    text must never reveal the final answer (it goes through the anti-spoil
+    self-check like hints do)."""
+
+    detected: bool = Field(
+        default=False, description="True when a specific misconception was identified"
+    )
+    misconception: str = Field(
+        default="", description="Short, kid-safe description of the likely error"
+    )
+    addressed_in_hint: int = Field(
+        default=1, description="Which hint level targets this misconception"
+    )
 
 
 class SessionBuildRequest(BaseModel):
@@ -193,6 +216,13 @@ class SessionResponse(BaseModel):
     hints: List[Hint]
     practice_twins: List[PracticeTwin]
     parent_answer: str
+    # Parent-only, ordered worked solution. Never shown to the kid; excluded
+    # from the kid-facing anti-spoil surface and rendered behind the parent gate.
+    solution_steps: List[str] = Field(default_factory=list)
+    # Parent-facing concept/curriculum framing (grades 5-9).
+    concept_summary: str = ""
+    # Present only when the kid supplied a prior attempt.
+    diagnosis: Optional[Diagnosis] = None
     teaching_notes: str = ""
     misconceptions_used: List[str] = Field(default_factory=list)
     spoil_check_passed: bool = True

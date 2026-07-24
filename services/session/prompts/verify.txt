@@ -1,0 +1,15 @@
+Independently VERIFY the parent answer by re-deriving it from scratch.
+
+SKILL: {skill}
+PROBLEM: {problem_text}
+PROPOSED ANSWER: {parent_answer}
+PROPOSED STEPS:
+{solution_steps}
+
+Re-solve the problem yourself, step by step. If the proposed answer is correct,
+return it unchanged. If it is wrong, return the corrected final answer and
+corrected steps. Be precise with the arithmetic.
+
+Reply with STRICT JSON:
+{{"parent_answer": "the verified final answer",
+  "solution_steps": ["corrected step 1 ...", "..."]}}

@@ -42,6 +42,34 @@ def test_full_session_shape_and_no_spoiler():
         assert "16" not in h.text
 
 
+def test_richer_fields_present():
+    resp = _builder(parent_answer_value="16").build(_req())
+    # parent-only worked solution is now exposed (was previously dropped)
+    assert resp.solution_steps and all(isinstance(s, str) for s in resp.solution_steps)
+    assert resp.concept_summary
+    # twins carry a difficulty tier
+    assert {t.difficulty for t in resp.practice_twins} <= {"warm_up", "at_level", "stretch"}
+    assert all(t.difficulty for t in resp.practice_twins)
+
+
+def test_no_attempt_means_no_diagnosis():
+    resp = _builder().build(_req(attempt=None))
+    assert resp.diagnosis is None
+    assert all(h.targets_mistake is False for h in resp.hints)
+
+
+def test_attempt_produces_diagnosis_and_targeted_hint():
+    resp = _builder(parent_answer_value="16").build(_req(attempt="I subtracted 20 from 80"))
+    assert resp.diagnosis is not None
+    assert resp.diagnosis.detected is True
+    assert resp.diagnosis.misconception
+    # hint 1 is flagged as targeting the diagnosed mistake
+    assert resp.hints[0].targets_mistake is True
+    # and the kid-facing diagnosis still doesn't leak the answer
+    assert resp.spoil_check_passed is True
+    assert "16" not in resp.diagnosis.misconception
+
+
 def test_generic_fallback_when_no_rag():
     resp = _builder().build(_req(chunks=[], score=0.0))
     assert resp.grounding.value == "generic_fallback"
@@ -100,3 +128,7 @@ def test_endpoint_build_with_injected_builder():
     assert len(body["hints"]) == 3
     assert body["grounding"] == "generic_fallback"
     assert body["parent_answer"] == "16"
+    # additive fields serialize in the response contract
+    assert isinstance(body["solution_steps"], list) and body["solution_steps"]
+    assert "concept_summary" in body
+    assert body["diagnosis"] is None  # no attempt supplied

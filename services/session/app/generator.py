@@ -32,13 +32,29 @@ def _parse_json(content: str) -> dict:
     return json.loads(content[start : end + 1])
 
 
+def _as_steps(value) -> List[str]:
+    """Normalize a worked solution into a list of step strings."""
+    if isinstance(value, list):
+        return [str(s).strip() for s in value if str(s).strip()]
+    text = str(value or "").strip()
+    if not text:
+        return []
+    # Split a paragraph on newlines or sentence boundaries as a fallback.
+    parts = [p.strip() for p in text.replace("\r", "\n").split("\n") if p.strip()]
+    return parts or [text]
+
+
 class ContentGenerator(Protocol):
+    def diagnose(self, *, problem_text: str, skill: str, attempt: str,
+                 grounding_context: str) -> dict: ...
     def hints(self, *, problem_text: str, skill: str, attempt: str,
-              grounding_context: str) -> dict: ...
+              grounding_context: str, misconception: str) -> dict: ...
     def twins(self, *, problem_text: str, skill: str,
               grounding_context: str) -> List[dict]: ...
     def parent_answer(self, *, problem_text: str, skill: str,
                       grounding_context: str) -> dict: ...
+    def verify(self, *, problem_text: str, skill: str, parent_answer: str,
+               solution_steps: List[str]) -> dict: ...
 
 
 class LLMContentGenerator:
@@ -61,9 +77,22 @@ class LLMContentGenerator:
         content = getattr(resp, "content", str(resp))
         return _parse_json(content)
 
-    def hints(self, *, problem_text, skill, attempt, grounding_context) -> dict:
+    def diagnose(self, *, problem_text, skill, attempt, grounding_context) -> dict:
+        prompt = _load_prompt("diagnose.txt").format(
+            skill=skill, problem_text=problem_text, attempt=attempt or "(none)",
+            grounding_context=grounding_context,
+        )
+        data = self._invoke(prompt)
+        return {
+            "detected": bool(data.get("detected", False)),
+            "misconception": str(data.get("misconception", "")).strip(),
+        }
+
+    def hints(self, *, problem_text, skill, attempt, grounding_context,
+              misconception="") -> dict:
         prompt = _load_prompt("hints.txt").format(
             skill=skill, problem_text=problem_text, attempt=attempt or "(none)",
+            misconception=misconception or "(none)",
             grounding_context=grounding_context, num_hints=settings.num_hints,
         )
         return self._invoke(prompt)
@@ -79,7 +108,27 @@ class LLMContentGenerator:
         prompt = _load_prompt("parent_answer.txt").format(
             skill=skill, problem_text=problem_text, grounding_context=grounding_context,
         )
-        return self._invoke(prompt)
+        data = self._invoke(prompt)
+        return {
+            "parent_answer": str(data.get("parent_answer", "")).strip(),
+            "solution_steps": _as_steps(
+                data.get("solution_steps") or data.get("worked_solution")
+            ),
+            "concept_summary": str(data.get("concept_summary", "")).strip(),
+        }
+
+    def verify(self, *, problem_text, skill, parent_answer, solution_steps) -> dict:
+        prompt = _load_prompt("verify.txt").format(
+            skill=skill, problem_text=problem_text,
+            parent_answer=parent_answer,
+            solution_steps="\n".join(f"- {s}" for s in solution_steps) or "(none)",
+        )
+        data = self._invoke(prompt)
+        return {
+            "parent_answer": str(data.get("parent_answer", parent_answer)).strip()
+            or parent_answer,
+            "solution_steps": _as_steps(data.get("solution_steps")) or solution_steps,
+        }
 
 
 class FakeContentGenerator:
@@ -87,7 +136,7 @@ class FakeContentGenerator:
 
     Produces generic hints that never contain the parent answer, plus twins and
     a fixed parent answer. Lets us assert graph behaviour (fallback path,
-    anti-spoil, packaging) without an LLM.
+    diagnosis, anti-spoil, packaging) without an LLM.
     """
 
     def __init__(self, parent_answer_value: str = "42",
@@ -96,9 +145,24 @@ class FakeContentGenerator:
         self.twin_answer_value = twin_answer_value
         self.leak = leak  # when True, deliberately leak to exercise the self-check
 
-    def hints(self, *, problem_text, skill, attempt, grounding_context) -> dict:
+    def diagnose(self, *, problem_text, skill, attempt, grounding_context) -> dict:
+        if not attempt:
+            return {"detected": False, "misconception": ""}
+        return {
+            "detected": True,
+            "misconception": f"The attempt suggests a common {skill} slip; "
+                             "revisit the first step of the method.",
+        }
+
+    def hints(self, *, problem_text, skill, attempt, grounding_context,
+              misconception="") -> dict:
+        first = (
+            f"You tried something — let's look at the first step for {skill} again."
+            if misconception else
+            f"Restate the problem in your own words and note it uses {skill}."
+        )
         base = [
-            f"Restate the problem in your own words and note it uses {skill}.",
+            first,
             "Recall the rule or formula that applies, then plan the first step.",
             "Set up that first step and carry it out; check your result is reasonable.",
         ]
@@ -112,12 +176,20 @@ class FakeContentGenerator:
 
     def twins(self, *, problem_text, skill, grounding_context) -> List[dict]:
         return [
-            {"problem_text": f"Practice A for {skill}.",
-             "parent_answer": self.twin_answer_value},
-            {"problem_text": f"Practice B for {skill}.",
-             "parent_answer": self.twin_answer_value},
+            {"problem_text": f"Warm-up practice for {skill}.",
+             "parent_answer": self.twin_answer_value, "difficulty": "warm_up"},
+            {"problem_text": f"Stretch practice for {skill}.",
+             "parent_answer": self.twin_answer_value, "difficulty": "stretch"},
         ]
 
     def parent_answer(self, *, problem_text, skill, grounding_context) -> dict:
         return {"parent_answer": self.parent_answer_value,
-                "worked_solution": "Step 1 ... Step 2 ..."}
+                "solution_steps": ["Step 1: set up the method.",
+                                   "Step 2: carry it out.",
+                                   f"Step 3: the result is {self.parent_answer_value}."],
+                "concept_summary": f"This problem practises {skill}, a core "
+                                   "grades 5-9 skill."}
+
+    def verify(self, *, problem_text, skill, parent_answer, solution_steps) -> dict:
+        # Deterministic fake: trust the given answer unchanged.
+        return {"parent_answer": parent_answer, "solution_steps": solution_steps}

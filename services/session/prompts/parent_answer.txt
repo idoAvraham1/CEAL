@@ -5,8 +5,10 @@ PROBLEM: {problem_text}
 GROUNDING NOTES:
 {grounding_context}
 
-Give the correct final answer and a brief worked solution.
+Give the correct final answer, an ordered worked solution, and a short
+parent-facing note on the underlying concept (grades 5-9 curriculum framing).
 
 Reply with STRICT JSON:
 {{"parent_answer": "the final answer, concise (e.g. '16' or 'x = 5')",
-  "worked_solution": "2-4 short steps"}}
+  "solution_steps": ["step 1 ...", "step 2 ...", "step 3 ..."],
+  "concept_summary": "1-2 sentences: what concept this is and where it fits"}}

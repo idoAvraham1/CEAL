@@ -23,6 +23,7 @@ from .models import (  # noqa: F401
     # session
     Hint,
     PracticeTwin,
+    Diagnosis,
     SessionBuildRequest,
     SessionResponse,
     Grounding,
@@ -48,6 +49,7 @@ __all__ = [
     "SkillClassifyResponse",
     "Hint",
     "PracticeTwin",
+    "Diagnosis",
     "SessionBuildRequest",
     "SessionResponse",
     "Grounding",

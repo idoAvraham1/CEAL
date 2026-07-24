@@ -17,12 +17,25 @@ vendor SDK.
    with `rag_context.skill` when present; `unknown` → fallback.
 3. `select_grounding` — if `rag_context.chunks` empty or `score` below
    `RAG_SCORE_THRESHOLD` → `generic_fallback`; else `rag`.
-4. `generate_hints` — 3 progressive levels, no spoiler; uses `attempt` if given.
-5. `generate_twins` — parameterized practice twins (+ their parent answers).
-6. `generate_parent_answer` — full worked answer (parent-only).
-7. `anti_spoil_self_check` — regenerate once on failure; else call guardrails
+4. `generate_parent_answer` — final answer + ordered `solution_steps` +
+   `concept_summary` (all parent-only).
+5. `verify_answer` *(optional, `SESSION_VERIFY_ANSWER=true`)* — independently
+   re-derives the answer and self-corrects `parent_answer`/`solution_steps`.
+   Extra LLM call; the heavy session path is deliberately allowed to be costly.
+6. `diagnose_attempt` — only when the kid supplied an `attempt`: identifies the
+   specific misconception (kid-safe, no answer). Emits `diagnosis`.
+7. `generate_hints` — 3 progressive levels, no spoiler. When a misconception was
+   diagnosed, hint 1 targets it and is flagged `targets_mistake: true`.
+8. `generate_twins` — parameterized practice twins with a `difficulty` tier
+   (`warm_up | at_level | stretch`) and their parent answers.
+9. `anti_spoil_self_check` — audits hints, twin statements **and the kid-facing
+   diagnosis text**; regenerate once on failure; else call guardrails
    `POST /v1/output/check` (`GUARDRAILS_URL`).
-8. `package_session` — assemble `SessionResponse`, set `rag_hit` + `grounding`.
+10. `package_session` — assemble `SessionResponse`, set `rag_hit` + `grounding`.
+
+`solution_steps`, `concept_summary` and the full worked answer are **parent-only**
+and are excluded from the kid-facing anti-spoil surface (rendered behind the
+parent gate on the FE).
 
 ## Grounding outcomes
 

@@ -9,12 +9,10 @@ env/
 .mypy_cache/
 .ruff_cache/
 
-# Env / secrets (keep *.example templates; never commit real keys)
+# Env / secrets
 .env
-**/.env
 *.env
 !.env.example
-!**/.env.example
 
 # RAG / vision artifacts
 services/rag/.chroma/

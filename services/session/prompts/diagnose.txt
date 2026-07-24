@@ -1,0 +1,15 @@
+Diagnose the student's prior attempt to find the SPECIFIC misconception.
+
+SKILL: {skill}
+PROBLEM: {problem_text}
+STUDENT'S PRIOR ATTEMPT: {attempt}
+GROUNDING NOTES (known misconceptions for this skill):
+{grounding_context}
+
+Identify the single most likely misunderstanding behind the attempt. Describe it
+in one short, encouraging, kid-safe sentence. Do NOT reveal or compute the final
+answer. If the attempt is empty or you cannot identify a specific error, set
+"detected": false.
+
+Reply with STRICT JSON:
+{{"detected": true, "misconception": "one short sentence, no answer revealed"}}

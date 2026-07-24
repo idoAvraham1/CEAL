@@ -10,6 +10,7 @@ from typing import Optional
 import httpx
 
 from shared.schemas import (
+    Diagnosis,
     Grounding,
     Hint,
     PracticeTwin,
@@ -47,16 +48,32 @@ class SessionBuilder:
         if spoil_passed and settings.call_guardrails_output and settings.guardrails_url:
             spoil_passed = self._guardrails_output_ok(state, rid)
 
+        diag_state = state.get("diagnosis")
+        diagnosis = (
+            Diagnosis(**diag_state)
+            if diag_state and diag_state.get("detected")
+            else None
+        )
+
         resp = SessionResponse(
             session_id=state.get("session_id", str(uuid.uuid4())),
             skill=state.get("skill", req.parsed_problem.skill),
             problem_text=state.get("problem_text", req.parsed_problem.problem_text),
-            hints=[Hint(level=h["level"], text=h["text"]) for h in state.get("hints", [])],
+            hints=[
+                Hint(level=h["level"], text=h["text"],
+                     targets_mistake=h.get("targets_mistake", False))
+                for h in state.get("hints", [])
+            ],
             practice_twins=[
-                PracticeTwin(problem_text=t["problem_text"], parent_answer=t["parent_answer"])
+                PracticeTwin(problem_text=t["problem_text"],
+                             parent_answer=t["parent_answer"],
+                             difficulty=t.get("difficulty"))
                 for t in state.get("twins", [])
             ],
             parent_answer=state.get("parent_answer", ""),
+            solution_steps=state.get("solution_steps", []),
+            concept_summary=state.get("concept_summary", ""),
+            diagnosis=diagnosis,
             teaching_notes=state.get("teaching_notes", ""),
             misconceptions_used=state.get("misconceptions_used", []),
             spoil_check_passed=spoil_passed,

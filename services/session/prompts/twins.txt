@@ -1,13 +1,15 @@
-Create {num_twins} PRACTICE TWIN problems: same skill and difficulty as the
-original, but with different numbers/wording so the student can practice.
+Create {num_twins} PRACTICE TWIN problems: same skill as the original, so the
+student can practise. Vary the numbers/wording. Give the twins DIFFERENT
+difficulty tiers so practice is graded.
 
 SKILL: {skill}
 ORIGINAL PROBLEM: {problem_text}
 GROUNDING NOTES (twin template to follow):
 {grounding_context}
 
-For each twin, give its own correct answer for the PARENT view. The twin
-problem_text MUST NOT contain its answer.
+For each twin, give its own correct answer for the PARENT view and a difficulty
+tier. Use tiers from: "warm_up" (easier than the original), "at_level" (same),
+"stretch" (a little harder). The twin problem_text MUST NOT contain its answer.
 
 Reply with STRICT JSON:
-{{"twins": [{{"problem_text": "...", "parent_answer": "..."}}, ...]}}
+{{"twins": [{{"problem_text": "...", "parent_answer": "...", "difficulty": "warm_up"}}, ...]}}

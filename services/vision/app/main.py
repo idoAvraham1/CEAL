@@ -38,7 +38,14 @@ _provider: Optional[OcrProvider] = None
 def get_provider() -> OcrProvider:
     global _provider
     if _provider is None:
-        _provider = TesseractOcrProvider(lang=settings.ocr_lang)
+        _provider = TesseractOcrProvider(
+            lang=settings.ocr_lang,
+            min_word_conf=settings.ocr_min_word_conf,
+            psm=settings.ocr_psm,
+            auto_invert=settings.ocr_auto_invert,
+            upscale_min_width=settings.ocr_upscale_min_width,
+            binarize=settings.ocr_binarize,
+        )
     return _provider
 
 
