@@ -11,12 +11,31 @@ export interface PracticeTwin {
   problem_text: string;
   parent_answer: string;
   difficulty?: string | null;
+  /** Parent-only; empty when omitted. */
+  solution_steps?: string[];
 }
 
 export interface Diagnosis {
   detected: boolean;
   misconception: string;
   addressed_in_hint: number;
+}
+
+export type RevisionReason = "guardrail_failed" | "user_stuck";
+
+export interface RevisionFinding {
+  rule: string;
+  severity: string;
+  message: string;
+  where?: string | null;
+}
+
+export interface SessionRevision {
+  reason: RevisionReason;
+  findings: RevisionFinding[];
+  prior_session_id?: string | null;
+  hints_seen?: number | null;
+  generation?: number;
 }
 
 export interface SessionResponse {
@@ -37,6 +56,11 @@ export interface SessionResponse {
   grounding: "rag" | "generic_fallback";
   // Added by the n8n Respond Session node:
   output_guardrails?: { passed: boolean; reason_code: string | null };
+  // Revision lineage (defaults = cold / original session):
+  revision_of?: string | null;
+  revision_reason?: RevisionReason | null;
+  revision_generation?: number;
+  soft_repaired?: boolean;
 }
 
 // Refusal shape returned by the webhook when guardrails block input, or when a

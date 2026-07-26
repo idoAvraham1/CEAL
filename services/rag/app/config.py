@@ -35,6 +35,11 @@ class Settings:
     score_threshold: float = float(os.getenv("RAG_SCORE_THRESHOLD", "0.30"))
     # Extra weight when a chunk's skill matches the (normalized) query skill.
     skill_match_boost: float = float(os.getenv("RAG_SKILL_BOOST", "0.15"))
+    # Minimum classifier confidence required to trust the passed skill (apply
+    # the boost / echo it). Below this, retrieval is content-driven and the
+    # context skill is inferred from the retrieved chunks. Only enforced when a
+    # skill_confidence is actually supplied by the caller.
+    skill_conf_min: float = float(os.getenv("RAG_SKILL_CONF_MIN", "0.6"))
     # Soft grade re-ranking (not a hard filter). Same-grade docs get the full
     # boost; adjacent (±1) get half; others unchanged but still eligible.
     grade_match_boost: float = float(os.getenv("RAG_GRADE_BOOST", "0.10"))

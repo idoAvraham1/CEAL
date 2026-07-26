@@ -1,6 +1,6 @@
 import type { SessionResponse } from "@/lib/types";
 
-// Sample session lifted from session-preview.html — used when NEXT_PUBLIC_USE_MOCK
+// Sample session lifted from session-preview.html: used when NEXT_PUBLIC_USE_MOCK
 // is on (or the webhook is unreachable) so the UI is fully playable offline.
 export const MOCK_SESSION: SessionResponse = {
   session_id: "e8513655-d262-414d-b695-d636e86039c7",
@@ -28,12 +28,24 @@ export const MOCK_SESSION: SessionResponse = {
     },
   ],
   practice_twins: [
-    { problem_text: "What is 10% of 50?", parent_answer: "5", difficulty: "warm_up" },
+    {
+      problem_text: "What is 10% of 50?",
+      parent_answer: "5",
+      difficulty: "warm_up",
+      solution_steps: [
+        "10% means 10 \u00f7 100 = 0.1.",
+        "0.1 \u00d7 50 = 5.",
+      ],
+    },
     {
       problem_text:
         "A jacket costs 120 shekels. It is 25% off. How many shekels is the discount?",
       parent_answer: "30",
       difficulty: "stretch",
+      solution_steps: [
+        "25% = 0.25.",
+        "Discount = 0.25 \u00d7 120 = 30 shekels.",
+      ],
     },
   ],
   parent_answer: "16",
@@ -54,5 +66,7 @@ export const MOCK_SESSION: SessionResponse = {
   spoil_check_passed: true,
   rag_hit: true,
   grounding: "rag",
+  revision_generation: 0,
+  soft_repaired: false,
   output_guardrails: { passed: true, reason_code: null },
 };

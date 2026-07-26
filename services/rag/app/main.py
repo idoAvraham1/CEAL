@@ -72,7 +72,11 @@ def healthz() -> dict:
 def query(req: RagQueryRequest) -> RagQueryResponse:
     rid = req.request_id or str(uuid.uuid4())
     ctx = get_retriever().query(
-        req.problem_text, req.skill, req.top_k, student_grade=req.student_grade
+        req.problem_text,
+        req.skill,
+        req.top_k,
+        student_grade=req.student_grade,
+        skill_confidence=req.skill_confidence,
     )
     log.info(
         "query rid=%s skill=%s -> inferred=%s score=%.3f chunks=%d",

@@ -123,6 +123,18 @@ class RagContext(BaseModel):
 class RagQueryRequest(BaseModel):
     problem_text: str
     skill: Optional[str] = None
+    skill_confidence: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Classifier confidence for `skill`. When provided and LOW, the "
+            "skill re-rank boost is suppressed and the context skill is inferred "
+            "from retrieved chunks, so a shaky classification can't poison "
+            "retrieval. Omitting it preserves the previous (always-boost) "
+            "behavior."
+        ),
+    )
     top_k: int = 4
     request_id: Optional[str] = None
     student_grade: Optional[int] = Field(
@@ -184,6 +196,9 @@ class PracticeTwin(BaseModel):
     difficulty: Optional[str] = Field(
         default=None, description="warm_up | at_level | stretch (optional tier label)"
     )
+    # Parent-only worked solution for this twin. Empty when the model omitted it
+    # or for legacy payloads — FE hides the steps block, not the answer unlock.
+    solution_steps: List[str] = Field(default_factory=list)
 
 
 class Diagnosis(BaseModel):
@@ -202,11 +217,54 @@ class Diagnosis(BaseModel):
     )
 
 
+class RevisionReason(str, Enum):
+    """Why a session is being rebuilt."""
+
+    guardrail_failed = "guardrail_failed"
+    user_stuck = "user_stuck"
+
+
+class RevisionFinding(BaseModel):
+    """Single finding that steers a session revision (guardrail or user feedback).
+
+    Same spirit as GuardrailFinding, with an optional `where` locator.
+    """
+
+    rule: str = Field(
+        ...,
+        description="Machine id, e.g. answer_value_leak | user_feedback | full_solution",
+    )
+    severity: str = Field(..., description="info | warn | block")
+    message: str = Field(..., description="Human text fed to the generator")
+    where: Optional[str] = Field(
+        default=None,
+        description="Optional locator, e.g. hint[3] | twin[1] | overall",
+    )
+
+
+class SessionRevision(BaseModel):
+    """Optional rebuild context on SessionBuildRequest. Omit for a cold build."""
+
+    reason: RevisionReason
+    findings: List[RevisionFinding] = Field(default_factory=list)
+    prior_session_id: Optional[str] = None
+    hints_seen: Optional[int] = Field(
+        default=None, description="How many main hints the kid unlocked (user path)"
+    )
+    generation: int = Field(
+        default=1,
+        ge=1,
+        description="1 = first repair; cap at SESSION_MAX_REVISION_GENERATION",
+    )
+
+
 class SessionBuildRequest(BaseModel):
     parsed_problem: ParsedProblem
     rag_context: RagContext = Field(default_factory=RagContext)
     vision_result: Optional[VisionResult] = None
     request_id: Optional[str] = None
+    # When set, session re-aims hints (and may soft-repair) using findings.
+    revision: Optional[SessionRevision] = None
 
 
 class SessionResponse(BaseModel):
@@ -229,3 +287,15 @@ class SessionResponse(BaseModel):
     rag_hit: bool = False
     grounding: Grounding = Grounding.generic_fallback
     request_id: Optional[str] = None
+    # Revision lineage (all defaulted — cold builds look identical to before).
+    revision_of: Optional[str] = Field(
+        default=None, description="prior session_id when this is a rebuild"
+    )
+    revision_reason: Optional[RevisionReason] = None
+    revision_generation: int = Field(
+        default=0, description="0 = original; 1+ = rebuild generation"
+    )
+    soft_repaired: bool = Field(
+        default=False,
+        description="True when leaking hints were replaced after final audit fail",
+    )

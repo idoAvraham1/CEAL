@@ -48,6 +48,10 @@ queries:
     expected_skill: angles_and_triangles
     relevant_doc_ids: [pb_angles_and_triangles]
 
+  - query: "Find angle x: the exterior angle of a triangle is 110 degrees and one interior opposite angle is 50 degrees"
+    expected_skill: angles_and_triangles
+    relevant_doc_ids: [pb_angles_and_triangles]
+
   - query: "Two similar triangles have corresponding sides 3 and 6; a smaller side is 4, find the matching larger side"
     expected_skill: similar_triangles
     relevant_doc_ids: [pb_similar_triangles]

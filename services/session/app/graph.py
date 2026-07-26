@@ -24,7 +24,7 @@ from shared.skills import UNKNOWN_SKILL, normalize_skill
 
 from .config import settings
 from .generator import ContentGenerator
-from .spoilcheck import self_check
+from .spoilcheck import format_revision_notes, self_check, soft_repair_hints
 
 log = logging.getLogger("session.graph")
 
@@ -39,6 +39,12 @@ class SessionState(TypedDict, total=False):
     rag_chunks: List[Dict[str, Any]]
     rag_score: float
     rag_skill_hint: Optional[str]
+    # optional rebuild context (from SessionBuildRequest.revision)
+    revision_reason: Optional[str]
+    revision_findings: List[Dict[str, Any]]
+    revision_of: Optional[str]
+    revision_generation: int
+    hints_seen: Optional[int]
     # derived
     problem_text: str
     skill: str
@@ -53,11 +59,12 @@ class SessionState(TypedDict, total=False):
     hints: List[Dict[str, Any]]
     teaching_notes: str
     misconceptions_used: List[str]
-    twins: List[Dict[str, str]]
+    twins: List[Dict[str, Any]]
     # control
     spoil_check_passed: bool
     spoil_findings: List[str]
     regen_count: int
+    soft_repaired: bool
 
 
 def _fallback_playbook() -> str:
@@ -68,13 +75,29 @@ def _fallback_playbook() -> str:
         return "Use a general understand/plan/do hint ladder. Keep the answer parent-only."
 
 
+def _revision_notes_for_hints(state: SessionState) -> str:
+    """Prefer live spoil findings (regen), else inbound SessionRevision findings."""
+    spoil = state.get("spoil_findings") or []
+    if spoil and state.get("regen_count", 0) > 0:
+        return format_revision_notes("guardrail_failed", spoil)
+    reason = state.get("revision_reason")
+    findings = state.get("revision_findings") or []
+    if reason or findings:
+        return format_revision_notes(reason, findings)
+    return "(none)"
+
+
 def build_graph(generator: ContentGenerator):
     """Compile the session graph bound to a specific content generator."""
 
     def normalize_problem(state: SessionState) -> SessionState:
         text = " ".join((state.get("raw_problem_text") or "").split())
-        return {"problem_text": text, "regen_count": 0,
-                "session_id": str(uuid.uuid4())}
+        return {
+            "problem_text": text,
+            "regen_count": 0,
+            "soft_repaired": False,
+            "session_id": str(uuid.uuid4()),
+        }
 
     def resolve_skill(state: SessionState) -> SessionState:
         skill = normalize_skill(state.get("skill_in"))
@@ -132,10 +155,12 @@ def build_graph(generator: ContentGenerator):
     def generate_hints(state: SessionState) -> SessionState:
         diag = state.get("diagnosis") or {}
         misconception = diag.get("misconception", "") if diag.get("detected") else ""
+        revision_notes = _revision_notes_for_hints(state)
         data = generator.hints(
             problem_text=state["problem_text"], skill=state["skill"],
             attempt=state.get("attempt") or "", misconception=misconception,
             grounding_context=state["grounding_context"],
+            revision_notes=revision_notes,
         )
         hints = data.get("hints", [])
         # normalize to {level, text, targets_mistake} and cap to configured count
@@ -148,8 +173,11 @@ def build_graph(generator: ContentGenerator):
             else:
                 norm.append({"level": i, "text": str(h).strip(),
                              "targets_mistake": False})
-        # If we diagnosed a mistake, guarantee hint 1 is flagged as targeting it.
-        if misconception and norm:
+        # Diagnosed mistake or user_stuck revision → flag hint 1.
+        if (misconception or (
+            state.get("revision_reason") == "user_stuck"
+            and (state.get("revision_findings") or [])
+        )) and norm:
             norm[0]["targets_mistake"] = True
         return {"hints": norm,
                 "teaching_notes": str(data.get("teaching_notes", "")).strip(),
@@ -160,12 +188,17 @@ def build_graph(generator: ContentGenerator):
             problem_text=state["problem_text"], skill=state["skill"],
             grounding_context=state["grounding_context"],
         )
-        norm = [
-            {"problem_text": str(t.get("problem_text", "")).strip(),
-             "parent_answer": str(t.get("parent_answer", "")).strip(),
-             "difficulty": (str(t.get("difficulty", "")).strip() or None)}
-            for t in twins[: settings.num_twins]
-        ]
+        norm = []
+        for t in twins[: settings.num_twins]:
+            steps = t.get("solution_steps") or []
+            if not isinstance(steps, list):
+                steps = []
+            norm.append({
+                "problem_text": str(t.get("problem_text", "")).strip(),
+                "parent_answer": str(t.get("parent_answer", "")).strip(),
+                "difficulty": (str(t.get("difficulty", "")).strip() or None),
+                "solution_steps": [str(s).strip() for s in steps if str(s).strip()],
+            })
         return {"twins": norm}
 
     def anti_spoil_self_check(state: SessionState) -> SessionState:
@@ -185,11 +218,34 @@ def build_graph(generator: ContentGenerator):
             return "done"
         if state.get("regen_count", 0) < settings.max_regens:
             return "regen"
-        return "done"  # give up regenerating; packaged with spoil_check_passed=False
+        return "soft_repair"
 
     def bump_regen(state: SessionState) -> SessionState:
         log.info("regenerating hints after spoiler: %s", state.get("spoil_findings"))
         return {"regen_count": state.get("regen_count", 0) + 1}
+
+    def apply_soft_repair(state: SessionState) -> SessionState:
+        skill = state.get("skill") or "unknown"
+        hints = soft_repair_hints(state.get("hints") or [], skill)
+        diag = dict(state.get("diagnosis") or {})
+        # Clear kid-facing diagnosis text if it might still spoil.
+        if diag.get("detected") and diag.get("misconception"):
+            _, diag_findings = self_check(
+                state["problem_text"],
+                [diag["misconception"]],
+                [],
+                state.get("parent_answer", ""),
+            )
+            if diag_findings:
+                diag = {"detected": False, "misconception": "", "addressed_in_hint": 1}
+        log.info("soft-repaired hints after persistent spoiler: %s",
+                 state.get("spoil_findings"))
+        return {
+            "hints": hints,
+            "diagnosis": diag,
+            "soft_repaired": True,
+            "spoil_check_passed": False,
+        }
 
     def package_session(state: SessionState) -> SessionState:
         # Terminal node; the builder reads the final state. LangGraph requires a
@@ -208,6 +264,7 @@ def build_graph(generator: ContentGenerator):
     g.add_node("generate_twins", generate_twins)
     g.add_node("anti_spoil_self_check", anti_spoil_self_check)
     g.add_node("bump_regen", bump_regen)
+    g.add_node("apply_soft_repair", apply_soft_repair)
     g.add_node("package_session", package_session)
 
     g.set_entry_point("normalize_problem")
@@ -224,8 +281,10 @@ def build_graph(generator: ContentGenerator):
     g.add_edge("generate_twins", "anti_spoil_self_check")
     g.add_conditional_edges(
         "anti_spoil_self_check", route_after_check,
-        {"regen": "bump_regen", "done": "package_session"},
+        {"regen": "bump_regen", "done": "package_session",
+         "soft_repair": "apply_soft_repair"},
     )
     g.add_edge("bump_regen", "generate_hints")
+    g.add_edge("apply_soft_repair", "package_session")
     g.add_edge("package_session", END)
     return g.compile()

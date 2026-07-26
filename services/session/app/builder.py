@@ -14,6 +14,7 @@ from shared.schemas import (
     Grounding,
     Hint,
     PracticeTwin,
+    RevisionReason,
     SessionBuildRequest,
     SessionResponse,
 )
@@ -32,6 +33,11 @@ class SessionBuilder:
 
     def build(self, req: SessionBuildRequest) -> SessionResponse:
         rid = req.request_id or str(uuid.uuid4())
+        revision = req.revision
+        rev_findings = []
+        if revision and revision.findings:
+            rev_findings = [f.model_dump() for f in revision.findings]
+
         init = {
             "request_id": rid,
             "raw_problem_text": req.parsed_problem.problem_text,
@@ -40,12 +46,28 @@ class SessionBuilder:
             "rag_chunks": [c.model_dump() for c in req.rag_context.chunks],
             "rag_score": req.rag_context.score,
             "rag_skill_hint": req.rag_context.skill,
+            "revision_reason": (
+                revision.reason.value if revision and revision.reason else None
+            ),
+            "revision_findings": rev_findings,
+            "revision_of": revision.prior_session_id if revision else None,
+            "revision_generation": (
+                int(revision.generation) if revision else 0
+            ),
+            "hints_seen": revision.hints_seen if revision else None,
         }
         state = self.graph.invoke(init)
 
         spoil_passed = bool(state.get("spoil_check_passed", False))
+        soft_repaired = bool(state.get("soft_repaired", False))
         # Best-effort authoritative gate (n8n also runs this as the final node).
-        if spoil_passed and settings.call_guardrails_output and settings.guardrails_url:
+        # Skip when we already soft-repaired — content is intentionally safe fallbacks.
+        if (
+            spoil_passed
+            and not soft_repaired
+            and settings.call_guardrails_output
+            and settings.guardrails_url
+        ):
             spoil_passed = self._guardrails_output_ok(state, rid)
 
         diag_state = state.get("diagnosis")
@@ -54,6 +76,13 @@ class SessionBuilder:
             if diag_state and diag_state.get("detected")
             else None
         )
+
+        rev_reason = None
+        if state.get("revision_reason"):
+            try:
+                rev_reason = RevisionReason(state["revision_reason"])
+            except ValueError:
+                rev_reason = None
 
         resp = SessionResponse(
             session_id=state.get("session_id", str(uuid.uuid4())),
@@ -65,9 +94,12 @@ class SessionBuilder:
                 for h in state.get("hints", [])
             ],
             practice_twins=[
-                PracticeTwin(problem_text=t["problem_text"],
-                             parent_answer=t["parent_answer"],
-                             difficulty=t.get("difficulty"))
+                PracticeTwin(
+                    problem_text=t["problem_text"],
+                    parent_answer=t["parent_answer"],
+                    difficulty=t.get("difficulty"),
+                    solution_steps=list(t.get("solution_steps") or []),
+                )
                 for t in state.get("twins", [])
             ],
             parent_answer=state.get("parent_answer", ""),
@@ -80,10 +112,16 @@ class SessionBuilder:
             rag_hit=bool(state.get("rag_hit", False)),
             grounding=Grounding(state.get("grounding", "generic_fallback")),
             request_id=rid,
+            revision_of=state.get("revision_of"),
+            revision_reason=rev_reason,
+            revision_generation=int(state.get("revision_generation") or 0),
+            soft_repaired=soft_repaired,
         )
         log.info(
-            "build rid=%s skill=%s grounding=%s rag_hit=%s spoil_ok=%s hints=%d twins=%d",
+            "build rid=%s skill=%s grounding=%s rag_hit=%s spoil_ok=%s "
+            "soft_repaired=%s rev_gen=%s hints=%d twins=%d",
             rid, resp.skill, resp.grounding.value, resp.rag_hit, resp.spoil_check_passed,
+            resp.soft_repaired, resp.revision_generation,
             len(resp.hints), len(resp.practice_twins),
         )
         return resp

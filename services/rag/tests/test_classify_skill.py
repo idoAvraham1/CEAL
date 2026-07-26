@@ -34,6 +34,35 @@ def test_percent_of_number():
     assert data["skill"] == "percent_of_number"
 
 
+def test_noisy_ocr_geometry_not_percent():
+    # Regression: this exact OCR'd geometry problem used to classify as
+    # percent_of_number because a stray '%' (in the garbled 'Z2C = %xX')
+    # matched a bare-'%' rule. It must resolve to angles_and_triangles.
+    ocr = (
+        "Example 1 A feachoo.com Find angle x in Fig 6.11. In AABC, "
+        "1 WN ZABD = 110\u00b0 D ol , Ac ZA = 50\u00b0 Z2\u00a3C = %xX "
+        "We know that, Exterior angle is sum of interior opposite angles "
+        "ZABD = ZA + ZC 110\u00b0 = 50\u00b0 + x 110\u00b0 - 50\u00b0 = x "
+        "60\u00b0 = x x = 60\u00b0"
+    )
+    data = _classify(ocr)
+    assert data["skill"] == "angles_and_triangles", data
+    assert data["method"] == "rules"
+
+
+def test_stray_percent_without_digit_is_not_percentage():
+    # A '%' not adjacent to a digit must not trigger a percentage skill.
+    data = _classify("Find angle x where the exterior angle is 110 degrees %xX")
+    assert data["skill"] == "angles_and_triangles", data
+
+
+def test_bare_equals_alone_is_not_linear_equation():
+    # An '=' with no solve/variable/equation context should not force
+    # linear_equations; geometry signals should dominate.
+    data = _classify("Two angles in a triangle are 50 degrees and 60 degrees")
+    assert data["skill"] == "angles_and_triangles", data
+
+
 def test_off_topic_unknown_without_llm():
     set_classify_llm_fn(None)
     data = _classify("Who is the prime minister of Israel?")

@@ -42,7 +42,7 @@
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Typed path: text comes straight from the request body.\nconst body = ($json.body ?? $json) || {};\nconst text = (body.text ?? body.problem_text ?? '').toString();\nconst attempt = body.attempt ?? null;\nconst request_id = 'ceal-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt } }];"
+        "jsCode": "// Typed path: text + optional SessionRevision from the request body.\nconst body = ($json.body ?? $json) || {};\nconst text = (body.text ?? body.problem_text ?? '').toString();\nconst attempt = body.attempt ?? null;\nconst revision = body.revision ?? null;\nconst request_id = 'ceal-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt, revision } }];"
       },
       "id": "00000000-0000-0000-0000-000000000003",
       "name": "Prep Typed",
@@ -94,7 +94,7 @@
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Printed image path: problem text comes from OCR (Vision Analyse.ocr_text).\nconst analyse = $json;\nconst text = (analyse.ocr_text || '').toString();\nconst attempt = (($('Webhook').item.json.body) || {}).attempt ?? null;\nconst request_id = 'ceal-img-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt } }];"
+        "jsCode": "// Printed image path: problem text from OCR; forward optional revision.\nconst analyse = $json;\nconst text = (analyse.ocr_text || '').toString();\nconst body = (($('Webhook').item.json.body) || {});\nconst attempt = body.attempt ?? null;\nconst revision = body.revision ?? null;\nconst request_id = 'ceal-img-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt, revision } }];"
       },
       "id": "00000000-0000-0000-0000-000000000006",
       "name": "Prep From OCR",
@@ -117,7 +117,7 @@
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Convergence: package text for guardrails then skill classification.\nconst src = $json;\nconst text = (src.text || '').toString();\nconst attempt = src.attempt ?? null;\nconst request_id = src.request_id;\nreturn [{ json: { request_id, text, attempt } }];"
+        "jsCode": "// Convergence: package text for guardrails then skill classification.\n// When revision.reason is user_stuck, also scan feedback messages via guardrails_attempt.\nconst src = $json;\nconst text = (src.text || '').toString();\nconst attempt = src.attempt ?? null;\nconst revision = src.revision ?? null;\nconst request_id = src.request_id;\nlet guardrails_attempt = attempt;\nif (revision && revision.reason === 'user_stuck' && Array.isArray(revision.findings)) {\n  const fb = revision.findings.map(f => (f && f.message) || '').filter(Boolean).join('\\n');\n  if (fb) guardrails_attempt = [attempt, fb].filter(Boolean).join('\\n');\n}\nreturn [{ json: { request_id, text, attempt, revision, guardrails_attempt } }];"
       },
       "id": "00000000-0000-0000-0000-000000000010",
       "name": "Prep Problem",
@@ -131,7 +131,7 @@
         "url": "http://host.docker.internal:8001/v1/input/check",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { \"text\": $json.text, \"attempt\": $json.attempt, \"request_id\": $json.request_id } }}",
+        "jsonBody": "={{ { \"text\": $json.text, \"attempt\": $json.guardrails_attempt ?? $json.attempt, \"request_id\": $json.request_id } }}",
         "options": { "timeout": 15000 }
       },
       "id": "00000000-0000-0000-0000-000000000009",
@@ -192,7 +192,7 @@
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Attach classified skill onto parsed_problem for RAG + session.\nconst prep = $('Prep Problem').item.json;\nconst cls = $json;\nconst skill = (cls.skill || 'unknown').toString();\nreturn [{\n  json: {\n    request_id: prep.request_id,\n    text: prep.text,\n    skill_confidence: cls.confidence ?? null,\n    skill_method: cls.method ?? null,\n    parsed_problem: {\n      problem_text: prep.text,\n      skill,\n      attempt: prep.attempt ?? null,\n    },\n  },\n}];"
+        "jsCode": "// Attach classified skill onto parsed_problem for RAG + session; forward revision.\nconst prep = $('Prep Problem').item.json;\nconst cls = $json;\nconst skill = (cls.skill || 'unknown').toString();\nreturn [{\n  json: {\n    request_id: prep.request_id,\n    text: prep.text,\n    skill_confidence: cls.confidence ?? null,\n    skill_method: cls.method ?? null,\n    revision: prep.revision ?? null,\n    parsed_problem: {\n      problem_text: prep.text,\n      skill,\n      attempt: prep.attempt ?? null,\n    },\n  },\n}];"
       },
       "id": "00000000-0000-0000-0000-000000000008",
       "name": "Parse Problem",
@@ -206,7 +206,7 @@
         "url": "http://host.docker.internal:8003/v1/query",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { \"problem_text\": $('Parse Problem').item.json.parsed_problem.problem_text, \"skill\": $('Parse Problem').item.json.parsed_problem.skill, \"top_k\": 4, \"request_id\": $('Parse Problem').item.json.request_id } }}",
+        "jsonBody": "={{ { \"problem_text\": $('Parse Problem').item.json.parsed_problem.problem_text, \"skill\": $('Parse Problem').item.json.parsed_problem.skill, \"skill_confidence\": $('Parse Problem').item.json.skill_confidence, \"top_k\": 4, \"request_id\": $('Parse Problem').item.json.request_id } }}",
         "options": { "timeout": 20000 }
       },
       "id": "00000000-0000-0000-0000-00000000000c",
@@ -221,7 +221,7 @@
         "url": "http://host.docker.internal:8004/v1/build",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { \"parsed_problem\": $('Parse Problem').item.json.parsed_problem, \"rag_context\": { \"chunks\": $json.chunks, \"score\": $json.score, \"skill\": $json.skill }, \"request_id\": $('Parse Problem').item.json.request_id } }}",
+        "jsonBody": "={{ { \"parsed_problem\": $('Parse Problem').item.json.parsed_problem, \"rag_context\": { \"chunks\": $json.chunks, \"score\": $json.score, \"skill\": $json.skill }, \"request_id\": $('Parse Problem').item.json.request_id, \"revision\": $('Parse Problem').item.json.revision || null } }}",
         "options": { "timeout": 60000 }
       },
       "id": "00000000-0000-0000-0000-00000000000d",
@@ -247,15 +247,124 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-output-ok",
+              "leftValue": "={{ $json.passed }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "IF Output OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1640, 200]
+    },
+    {
+      "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $json.passed, \"reason_code\": $json.reason_code } } }}",
+        "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $('Guardrails Output').item.json.passed, \"reason_code\": $('Guardrails Output').item.json.reason_code } } }}",
         "options": {}
       },
       "id": "00000000-0000-0000-0000-00000000000f",
       "name": "Respond Session",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1640, 200]
+      "position": [1860, 80]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-can-repair",
+              "leftValue": "={{ ($('Build Session').item.json.revision_generation || 0) < 1 }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000021",
+      "name": "IF Can Repair?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1640, 360]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Map output-check findings into SessionRevision for one rebuild.\nconst session = $('Build Session').item.json;\nconst check = $('Guardrails Output').item.json;\nconst parsed = $('Parse Problem').item.json;\nconst rag = $('RAG Query').item.json;\nconst findings = (check.findings || []).map(f => {\n  const m = (f.message || '').toString();\n  const whereMatch = m.match(/^(hint\\[\\d+\\]|twin\\[\\d+\\])/i);\n  return {\n    rule: (f.rule || 'answer_value_leak').toString(),\n    severity: (f.severity || 'block').toString(),\n    message: m,\n    where: whereMatch ? whereMatch[1] : null,\n  };\n});\nif (!findings.length && check.reason_code) {\n  findings.push({\n    rule: check.reason_code.toString().toLowerCase(),\n    severity: 'block',\n    message: 'Output guardrails failed: ' + check.reason_code,\n    where: 'overall',\n  });\n}\nreturn [{\n  json: {\n    parsed_problem: parsed.parsed_problem,\n    rag_context: { chunks: rag.chunks || [], score: rag.score || 0, skill: rag.skill || null },\n    request_id: parsed.request_id,\n    revision: {\n      reason: 'guardrail_failed',\n      findings,\n      prior_session_id: session.session_id,\n      generation: 1,\n    },\n  },\n}];"
+      },
+      "id": "00000000-0000-0000-0000-000000000022",
+      "name": "Map Guardrail Revision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8004/v1/build",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"parsed_problem\": $json.parsed_problem, \"rag_context\": $json.rag_context, \"request_id\": $json.request_id, \"revision\": $json.revision } }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "00000000-0000-0000-0000-000000000023",
+      "name": "Build Session Repair",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2080, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8001/v1/output/check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"problem_text\": $json.problem_text, \"hints\": $json.hints.map(h => h.text), \"practice_twins\": $json.practice_twins.map(t => t.problem_text), \"parent_answer\": $json.parent_answer, \"request_id\": $json.request_id } }}",
+        "options": { "timeout": 20000 }
+      },
+      "id": "00000000-0000-0000-0000-000000000024",
+      "name": "Guardrails Output Repair",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2300, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ...$('Build Session Repair').item.json, \"output_guardrails\": { \"passed\": $json.passed, \"reason_code\": $json.reason_code } } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000025",
+      "name": "Respond Session Repair",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2520, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $('Guardrails Output').item.json.passed, \"reason_code\": $('Guardrails Output').item.json.reason_code } } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-0000-0000-000000000026",
+      "name": "Respond Session Soft",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1860, 500]
     }
   ],
   "connections": {
@@ -287,6 +396,21 @@
     "Parse Problem": { "main": [[{ "node": "RAG Query", "type": "main", "index": 0 }]] },
     "RAG Query": { "main": [[{ "node": "Build Session", "type": "main", "index": 0 }]] },
     "Build Session": { "main": [[{ "node": "Guardrails Output", "type": "main", "index": 0 }]] },
-    "Guardrails Output": { "main": [[{ "node": "Respond Session", "type": "main", "index": 0 }]] }
+    "Guardrails Output": { "main": [[{ "node": "IF Output OK?", "type": "main", "index": 0 }]] },
+    "IF Output OK?": {
+      "main": [
+        [{ "node": "Respond Session", "type": "main", "index": 0 }],
+        [{ "node": "IF Can Repair?", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Can Repair?": {
+      "main": [
+        [{ "node": "Map Guardrail Revision", "type": "main", "index": 0 }],
+        [{ "node": "Respond Session Soft", "type": "main", "index": 0 }]
+      ]
+    },
+    "Map Guardrail Revision": { "main": [[{ "node": "Build Session Repair", "type": "main", "index": 0 }]] },
+    "Build Session Repair": { "main": [[{ "node": "Guardrails Output Repair", "type": "main", "index": 0 }]] },
+    "Guardrails Output Repair": { "main": [[{ "node": "Respond Session Repair", "type": "main", "index": 0 }]] }
   }
 }

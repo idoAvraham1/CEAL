@@ -1,113 +1,127 @@
 import Link from "next/link";
-import Image from "next/image";
-import { Mascot } from "@/components/Mascot";
-import { SessionCard } from "@/components/SessionCard";
-import { MOCK_SESSION } from "@/lib/mockSession";
+import {
+  AppShell,
+  HomeHeaderActions,
+  PageFrame,
+  SiteFooter,
+} from "@/components/AppShell";
+import { HeroPreview } from "@/components/HeroPreview";
+import { IconHint, IconLock, IconTwin, IconUpload } from "@/components/Icons";
 
 export default function Home() {
   return (
-    <div className="flex flex-1 flex-col">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-6xl px-6 pb-24 pt-10">
-        {/* Hero */}
-        <section className="grid items-center gap-10 md:grid-cols-2 md:gap-12">
-          <div>
-            <span className="ceal-badge">Math coach · grades 5–9</span>
-            <h1 className="mt-4 font-serif text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
-              Homework help that
-              <span className="text-[var(--accent)]"> won&apos;t do the
-              homework</span> for you.
-            </h1>
-            <p className="mt-4 max-w-md text-lg leading-relaxed text-[var(--color-muted)]">
-              CEAL coaches with progressive hints and practice problems — and
-              keeps the final answer parent-only. Actual learning, no spoilers.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/signup" className="btn-accent text-[15px]">
-                Start learning
-              </Link>
-              <Link href="/signup?role=parent" className="btn-ghost text-[15px]">
-                I&apos;m a parent
-              </Link>
+    <AppShell headerRight={<HomeHeaderActions />}>
+      <main>
+        <PageFrame className="pb-16 pt-10 sm:pt-14">
+          {/* Hero: one composition: brand, headline, support, CTAs, visual */}
+          <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+            <div>
+              <p className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-4xl">
+                CEAL
+              </p>
+              <p className="type-eyebrow text-[var(--accent)]">
+                Can&apos;t Escape Actual Learning
+              </p>
+              <h1 className="type-h1 mt-6 max-w-xl text-[var(--color-ink)]">
+                Homework help that won&apos;t do the homework for you.
+              </h1>
+              <p className="type-lead mt-4 max-w-md">
+                Progressive hints and twin practice for grades 5 to 9. The final
+                answer stays behind a parent PIN.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/signup" className="btn btn-primary btn-lg">
+                  Start learning
+                </Link>
+                <Link href="/for-parents" className="btn btn-secondary btn-lg">
+                  I&apos;m a parent
+                </Link>
+                <Link href="/topics" className="btn btn-secondary btn-lg">
+                  See what topics we cover
+                </Link>
+              </div>
+              <p className="mt-5 text-sm text-[var(--color-muted)]">
+                Already have an account?{" "}
+                <Link href="/login" className="link-text">
+                  Sign in
+                </Link>
+              </p>
             </div>
-            <p className="mt-4 text-sm text-[var(--color-muted)]">
-              Already have an account?{" "}
-              <Link href="/login" className="font-semibold text-[var(--accent)]">
-                Sign in
-              </Link>
-            </p>
-          </div>
 
-          <div className="flex flex-col items-center">
-            <Image
-              src="/mascot.png"
-              alt="Rad, the CEAL study buddy"
-              width={150}
-              height={150}
-              priority
-              className="mb-[-8px] h-[150px] w-[150px] object-contain"
-            />
-            <div className="w-full max-w-md">
-              <SessionCard session={MOCK_SESSION} />
+            <div className="flex justify-center lg:justify-end">
+              <HeroPreview />
             </div>
-            <p className="mt-3 text-xs text-[var(--color-muted)]">
-              A real session preview — try unlocking the parent panel.
-            </p>
-          </div>
-        </section>
+          </section>
 
-        {/* Feature row */}
-        <section className="mt-24 grid gap-5 sm:grid-cols-3">
-          <Feature
-            title="Progressive hints"
-            body="Three levels that nudge toward the method — revealed one at a time, never the answer."
-          />
-          <Feature
-            title="Practice twins"
-            body="Fresh problems just like the original so kids prove they actually get it."
-          />
-          <Feature
-            title="Parent-only answers"
-            body="A 4-digit code reveals the worked solution and teaching notes for grown-ups."
-          />
-        </section>
+          {/* Single how-it-works strip: no duplicate feature grid */}
+          <section className="mt-20 border-t border-[var(--color-line)] pt-12">
+            <p className="type-eyebrow text-[var(--color-ink-muted)]">
+              How it works
+            </p>
+            <h2 className="type-h2 mt-2 max-w-lg sm:text-[30px] sm:leading-[38px]">
+              Ask. Get nudged. Prove it. The PIN unlocks.
+            </h2>
+            <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              <How
+                icon={<IconUpload size={20} />}
+                title="Ask or upload"
+                body="Type a problem or attach a printed worksheet photo."
+              />
+              <How
+                icon={<IconHint size={20} />}
+                title="Hints, not answers"
+                body="Three progressive nudges, revealed one at a time."
+              />
+              <How
+                icon={<IconTwin size={20} />}
+                title="Practice twins"
+                body="Fresh lookalikes so the method actually sticks."
+              />
+              <How
+                icon={<IconLock size={20} />}
+                title="PIN unlock"
+                body="A 4-digit PIN reveals the worked solution when needed."
+                solution
+              />
+            </div>
+          </section>
+        </PageFrame>
       </main>
-
       <SiteFooter />
+    </AppShell>
+  );
+}
+
+function How({
+  icon,
+  title,
+  body,
+  solution = false,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  solution?: boolean;
+}) {
+  return (
+    <div
+      className={`card-editorial ${solution ? "card-editorial--solution" : "card-editorial--accent"}`}
+    >
+      <div
+        className="mb-4 grid h-10 w-10 place-items-center rounded-xl"
+        style={{
+          background: solution
+            ? "var(--color-secondary-50)"
+            : "var(--accent-soft)",
+          color: solution
+            ? "var(--color-secondary-700)"
+            : "var(--accent-deep)",
+        }}
+      >
+        {icon}
+      </div>
+      <h3>{title}</h3>
+      <p>{body}</p>
     </div>
-  );
-}
-
-function SiteHeader() {
-  return (
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-      <Link href="/" className="flex items-center gap-2">
-        <Mascot size={34} />
-        <span className="font-serif text-xl font-semibold">CEAL</span>
-      </Link>
-      <Link href="/login" className="btn-ghost text-sm">
-        Sign in
-      </Link>
-    </header>
-  );
-}
-
-function Feature({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-card)] p-5">
-      <h3 className="font-serif text-lg font-semibold">{title}</h3>
-      <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
-        {body}
-      </p>
-    </div>
-  );
-}
-
-function SiteFooter() {
-  return (
-    <footer className="mx-auto w-full max-w-6xl px-6 py-8 text-xs text-[var(--color-muted)]">
-      CEAL — Can&apos;t Escape Actual Learning
-    </footer>
   );
 }

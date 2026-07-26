@@ -35,6 +35,7 @@ for p in (str(_REPO_ROOT), str(_SERVICE_ROOT)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from app.classifier import classify_skill  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.retriever import Retriever  # noqa: E402
 from shared.llm import llm_configured  # noqa: E402
@@ -43,6 +44,7 @@ TOP_K = 3
 GATES = {
     "hit_rate_at_3": 0.80,
     "context_relevance": 0.70,
+    "classify_accuracy": 0.80,
     "faithfulness": 0.75,
     "wrong_niche_rate_max": 0.20,
 }
@@ -76,6 +78,25 @@ def _evaluate_retrieval(retriever: Retriever, golden: dict) -> dict:
         "context_relevance": sum(relevance_scores) / n,
         "rows": rows,
     }
+
+
+def _evaluate_classification(golden: dict) -> dict:
+    """Skill-classification accuracy on the golden queries.
+
+    Runs the same classifier the pipeline uses (rules + optional LLM). Offline
+    (no LLM configured) it exercises the deterministic scoring rules, so a
+    classifier regression like the geometry-vs-percent bug fails the gate.
+    """
+    correct = 0
+    rows = []
+    for item in golden["queries"]:
+        got = classify_skill(item["query"]).skill
+        expected = item["expected_skill"]
+        hit = got == expected
+        correct += int(hit)
+        rows.append((item["query"], expected, got, hit))
+    n = max(len(golden["queries"]), 1)
+    return {"n": n, "classify_accuracy": correct / n, "rows": rows}
 
 
 def _evaluate_distractors(retriever: Retriever, golden: dict) -> dict:
@@ -142,6 +163,7 @@ def main() -> int:
     golden = _load_golden()
 
     ret = _evaluate_retrieval(retriever, golden)
+    cls = _evaluate_classification(golden)
     dis = _evaluate_distractors(retriever, golden)
     faith, faith_note = _evaluate_faithfulness(retriever, golden)
 
@@ -164,6 +186,7 @@ def main() -> int:
     lines.append("|---|---|---|---|")
     lines.append(_fmt_gate("hit_rate_at_3", ret["hit_rate_at_3"], GATES["hit_rate_at_3"]))
     lines.append(_fmt_gate("context_relevance", ret["context_relevance"], GATES["context_relevance"]))
+    lines.append(_fmt_gate("classify_accuracy", cls["classify_accuracy"], GATES["classify_accuracy"]))
     lines.append(_fmt_gate("faithfulness", faith, GATES["faithfulness"]))
     lines.append(_fmt_gate("wrong_niche_rate", dis["wrong_niche_rate"],
                            GATES["wrong_niche_rate_max"], higher_better=False))
@@ -174,6 +197,13 @@ def main() -> int:
     lines.append("|---|---|---|---|---|---|")
     for q, sk, hit, rel, sc, ids in ret["rows"]:
         lines.append(f"| {q} | {sk} | {'Y' if hit else 'N'} | {rel} | {sc} | {', '.join(ids)} |")
+    lines.append("")
+    lines.append("## Skill classification")
+    lines.append("")
+    lines.append("| query | expected | got | correct? |")
+    lines.append("|---|---|---|---|")
+    for q, expected, got, hit in cls["rows"]:
+        lines.append(f"| {q} | {expected} | {got} | {'Y' if hit else 'N'} |")
     lines.append("")
     lines.append("## Distractors")
     lines.append("")
@@ -195,6 +225,8 @@ def main() -> int:
         failed.append("hit_rate_at_3")
     if ret["context_relevance"] < GATES["context_relevance"]:
         failed.append("context_relevance")
+    if cls["classify_accuracy"] < GATES["classify_accuracy"]:
+        failed.append("classify_accuracy")
     if dis["wrong_niche_rate"] > GATES["wrong_niche_rate_max"]:
         failed.append("wrong_niche_rate")
     if faith is not None and faith < GATES["faithfulness"]:

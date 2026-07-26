@@ -96,12 +96,46 @@ Response `SessionResponse`:
 **Additive fields (backward-compatible, all optional/defaulted):**
 - `hints[].targets_mistake` — `true` when the hint was tailored to the kid's prior attempt.
 - `practice_twins[].difficulty` — `warm_up | at_level | stretch | null`.
+- `practice_twins[].solution_steps` — per-twin worked solution. **Parent-only**;
+  empty list when omitted (legacy / model gap). Never on the kid spoil surface.
 - `solution_steps` — ordered worked solution. **Parent-only**; excluded from the
   kid-facing anti-spoil surface; render behind the parent gate.
 - `concept_summary` — parent-facing concept/curriculum framing.
 - `diagnosis` — present **only** when the kid supplied `parsed_problem.attempt`
   and a specific misconception was found; otherwise `null`. The kid-facing
   `misconception` text is audited by the anti-spoil check (never leaks the answer).
+- `revision` on build (optional) — see Session revision below.
+- `revision_of`, `revision_reason`, `revision_generation`, `soft_repaired` on
+  response — lineage / soft-repair flags; cold builds leave them at defaults
+  (`null` / `0` / `false`).
+
+## Session revision
+
+Optional rebuild context on `SessionBuildRequest`:
+
+```json
+{
+  "parsed_problem": { "...": "..." },
+  "rag_context": { "...": "..." },
+  "revision": {
+    "reason": "user_stuck",
+    "findings": [
+      {
+        "rule": "user_feedback",
+        "severity": "info",
+        "message": "I still don't understand how to set up the equation",
+        "where": "overall"
+      }
+    ],
+    "prior_session_id": "uuid",
+    "hints_seen": 3,
+    "generation": 1
+  }
+}
+```
+
+`reason` ∈ `guardrail_failed | user_stuck`. Cap `generation` at 2 (1 auto
+guardrail repair + 1 user_stuck). Omit `revision` for a cold build (unchanged).
 
 ## RAG query
 

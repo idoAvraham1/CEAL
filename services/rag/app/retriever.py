@@ -20,6 +20,7 @@ from .config import Settings
 from .corpus import load_corpus
 from .embeddings import get_embedder
 from .store import build_store
+from .textnorm import clean_problem_text
 
 log = logging.getLogger("rag.retriever")
 
@@ -70,17 +71,29 @@ class Retriever:
         skill: Optional[str] = None,
         top_k: Optional[int] = None,
         student_grade: Optional[int] = None,
+        skill_confidence: Optional[float] = None,
     ) -> RagContext:
         k = top_k or self.settings.default_top_k
         norm_skill = normalize_skill(skill) if skill else UNKNOWN_SKILL
 
+        # Only trust the passed skill (boost it, echo it) when we either have no
+        # confidence signal (legacy callers) or the confidence clears the bar.
+        # A low-confidence skill is ignored so it can't poison retrieval.
+        trust_skill = norm_skill != UNKNOWN_SKILL and (
+            skill_confidence is None or skill_confidence >= self.settings.skill_conf_min
+        )
+
+        # Clean noisy / OCR'd text so the embedder isn't distracted by
+        # watermarks and stray symbols.
+        cleaned = clean_problem_text(problem_text) or problem_text
+
         # Retrieve a wider pool, then re-rank with skill + optional grade boost.
-        pool = self.store.search(self.embedder.embed([problem_text])[0], max(k * 3, k))
+        pool = self.store.search(self.embedder.embed([cleaned])[0], max(k * 3, k))
 
         boosted = []
         for doc, base in pool:
             score = base
-            if norm_skill != UNKNOWN_SKILL and doc.skill == norm_skill:
+            if trust_skill and doc.skill == norm_skill:
                 score = min(1.0, score + self.settings.skill_match_boost)
             score = min(
                 1.0,
@@ -108,7 +121,9 @@ class Retriever:
             for doc, score in top
         ]
         agg_score = round(top[0][1], 4) if top else 0.0
-        inferred_skill = self._infer_skill(norm_skill, top)
+        # A low-confidence skill is not echoed; infer from the retrieved chunks.
+        effective_skill = norm_skill if trust_skill else UNKNOWN_SKILL
+        inferred_skill = self._infer_skill(effective_skill, top)
 
         return RagContext(chunks=chunks, score=agg_score, skill=inferred_skill)
 

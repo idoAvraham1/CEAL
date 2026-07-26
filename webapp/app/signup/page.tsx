@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { isValidPin } from "@/lib/pin";
-import { AuthShell, ConfigWarning } from "@/app/login/page";
+import { AuthLayout, ConfigWarning } from "@/components/AuthLayout";
+import { SignupHeaderActions } from "@/components/AppShell";
+import { IconPin } from "@/components/Icons";
 
 export default function SignupPage() {
   const { signUp, configured } = useAuth();
@@ -23,11 +25,11 @@ export default function SignupPage() {
     setError(null);
 
     if (!isValidPin(pin)) {
-      setError("The parent code must be exactly 4 digits.");
+      setError("The parent PIN must be exactly 4 digits.");
       return;
     }
     if (pin !== pin2) {
-      setError("The two parent codes don't match.");
+      setError("The two PINs don't match.");
       return;
     }
 
@@ -44,14 +46,14 @@ export default function SignupPage() {
       setError(error);
       return;
     }
-    // Full page load so the browser session is available on /chat.
     window.location.assign("/chat");
   }
 
   return (
-    <AuthShell
+    <AuthLayout
       title="Create your account"
-      subtitle="For the student. A grown-up sets a 4-digit code to reveal answers."
+      subtitle="Student account first. Then set the parent PIN that unlocks full solutions. That is the trust piece."
+      headerRight={<SignupHeaderActions />}
     >
       <form onSubmit={submit} className="flex flex-col gap-3">
         {!configured && <ConfigWarning />}
@@ -96,37 +98,71 @@ export default function SignupPage() {
           required
         />
 
-        <div className="mt-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-lock-soft)] p-3">
-          <div className="text-sm font-semibold text-[var(--color-lock)]">
-            Grown-up code
+        {/* PIN: highest visual weight trust mechanic */}
+        <div
+          className="mt-3 rounded-[14px] border-2 p-4"
+          style={{
+            borderColor: "var(--color-lock)",
+            background:
+              "linear-gradient(165deg, var(--color-lock-soft) 0%, #fff 70%)",
+          }}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+              style={{ background: "var(--color-lock)" }}
+            >
+              <IconPin size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-base font-bold text-[var(--color-lock)]">
+                Parent PIN (required)
+              </div>
+              <p className="mt-1 text-sm leading-snug text-[var(--color-muted)]">
+                This 4-digit PIN is the only way to reveal the final answer and
+                worked solution. Students never see it.{" "}
+                <Link
+                  href="/for-parents"
+                  className="link-text link-text--solution"
+                >
+                  Why we do this
+                </Link>
+              </p>
+            </div>
           </div>
-          <p className="mb-2 text-xs text-[var(--color-muted)]">
-            A 4-digit PIN. Only this reveals the final answer and worked
-            solution.
-          </p>
-          <div className="flex gap-2">
-            <input
-              className="field text-center tracking-[0.3em]"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="PIN"
-              value={pin}
-              onChange={(e) =>
-                setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
-              }
-              required
-            />
-            <input
-              className="field text-center tracking-[0.3em]"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="Confirm"
-              value={pin2}
-              onChange={(e) =>
-                setPin2(e.target.value.replace(/\D/g, "").slice(0, 4))
-              }
-              required
-            />
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--color-lock)]">
+                PIN
+              </label>
+              <input
+                className="field text-center text-lg font-mono-num tracking-[0.25em]"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={pin}
+                onChange={(e) =>
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                }
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--color-lock)]">
+                Confirm
+              </label>
+              <input
+                className="field text-center text-lg font-mono-num tracking-[0.25em]"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={pin2}
+                onChange={(e) =>
+                  setPin2(e.target.value.replace(/\D/g, "").slice(0, 4))
+                }
+                required
+              />
+            </div>
           </div>
         </div>
 
@@ -136,17 +172,17 @@ export default function SignupPage() {
           </p>
         )}
 
-        <button className="btn-accent mt-2" disabled={busy}>
+        <button className="btn btn-primary btn-md mt-2 w-full" disabled={busy}>
           {busy ? "Creating…" : "Create account"}
         </button>
 
         <p className="mt-2 text-center text-sm text-[var(--color-muted)]">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-[var(--accent)]">
+          <Link href="/login" className="link-text">
             Sign in
           </Link>
         </p>
       </form>
-    </AuthShell>
+    </AuthLayout>
   );
 }

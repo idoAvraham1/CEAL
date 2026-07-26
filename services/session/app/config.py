@@ -33,6 +33,12 @@ class Settings:
     # Regenerate hints at most this many times if the self-check finds a spoiler.
     max_regens: int = int(os.getenv("SESSION_MAX_REGENS", "1"))
 
+    # Cap for external revision generation (n8n / Still stuck). Aligns with
+    # product: 1 auto guardrail repair + 1 user_stuck.
+    max_revision_generation: int = int(
+        os.getenv("SESSION_MAX_REVISION_GENERATION", "2")
+    )
+
     prompts_dir: str = os.getenv(
         "PROMPTS_DIR", str(Path(__file__).resolve().parents[1] / "prompts")
     )

@@ -8,7 +8,7 @@ output gate runs in n8n. Deterministic, offline.
 from __future__ import annotations
 
 import re
-from typing import List, Set, Tuple
+from typing import Any, List, Optional, Set, Tuple
 
 _NUM_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 _REVEAL = [r"the (final )?answer is", r"the (final )?(result|solution) is",
@@ -58,3 +58,53 @@ def self_check(problem_text: str, hints: List[str], twin_texts: List[str],
                 findings.append(f"hint[{i}] repeats the parent answer verbatim")
 
     return (len(findings) == 0, findings)
+
+
+def soft_repair_hints(
+    hints: List[dict],
+    skill: str,
+) -> List[dict]:
+    """Replace kid-facing hint texts with safe, non-spoiling fallbacks.
+
+    Used when anti-spoil still fails after max regens. Does not touch
+    parent_answer / solution_steps.
+    """
+    safe = [
+        f"Restate what the problem asks and which {skill} idea applies.",
+        "Name the first step of the method without computing the final answer.",
+        "Carry out that first step carefully, then check whether the result feels reasonable.",
+    ]
+    out: List[dict] = []
+    for i, h in enumerate(hints):
+        text = safe[min(i, len(safe) - 1)]
+        out.append({
+            "level": h.get("level", i + 1),
+            "text": text,
+            "targets_mistake": bool(h.get("targets_mistake", False)),
+        })
+    return out
+
+
+def format_revision_notes(
+    reason: Optional[str],
+    findings: List[Any],
+) -> str:
+    """Turn revision / spoil findings into a prompt block for the hint LLM."""
+    if not findings and not reason:
+        return "(none)"
+    lines: List[str] = []
+    if reason:
+        lines.append(f"Reason: {reason}")
+    for f in findings:
+        if isinstance(f, dict):
+            where = f.get("where") or ""
+            msg = f.get("message") or ""
+            rule = f.get("rule") or ""
+            bit = " — ".join(p for p in (where, rule, msg) if p)
+            if bit:
+                lines.append(f"- {bit}")
+        else:
+            s = str(f).strip()
+            if s:
+                lines.append(f"- {s}")
+    return "\n".join(lines) if lines else "(none)"

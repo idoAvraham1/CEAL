@@ -4,6 +4,9 @@ SKILL: {skill}
 PROBLEM: {problem_text}
 STUDENT'S PRIOR ATTEMPT (may be empty): {attempt}
 DIAGNOSED MISCONCEPTION (may be "(none)"): {misconception}
+REVISION NOTES (may be "(none)" — when present, re-aim the ladder at these
+constraints or stuck points WITHOUT stating the final answer):
+{revision_notes}
 GROUNDING NOTES (coaching strategy + misconceptions to use):
 {grounding_context}
 
@@ -12,6 +15,10 @@ Produce exactly {num_hints} hints, from gentlest (level 1) to most specific
 NOT state the final numeric/textual answer. If a diagnosed misconception is
 given, hint level 1 MUST gently address that specific misunderstanding (do not
 name the answer), and set "targets_mistake": true on it.
+If REVISION NOTES mention a spoiler leak, rewrite so those values/phrases never
+appear. If they describe what the student still doesn't understand, aim the
+ladder at that gap (especially levels 1–2) and set "targets_mistake": true on
+the most relevant hint.
 
 Reply with STRICT JSON:
 {{"hints": [{{"level": 1, "text": "...", "targets_mistake": false}}, ...],

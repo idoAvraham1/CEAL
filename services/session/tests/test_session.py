@@ -109,10 +109,56 @@ def test_unknown_skill_uses_rag_hint():
     assert resp.skill == "fraction_operations"
 
 
-def test_anti_spoil_catches_persistent_leak():
-    # Fake always leaks "99"; after the single regen it still leaks -> flagged.
+def test_anti_spoil_soft_repairs_persistent_leak():
+    # Fake always leaks; after regen it still leaks -> soft repair replaces hints.
     resp = _builder(parent_answer_value="99", leak=True).build(_req())
     assert resp.spoil_check_passed is False
+    assert resp.soft_repaired is True
+    for h in resp.hints:
+        assert "99" not in h.text
+
+
+def test_twin_solution_steps_present():
+    resp = _builder(parent_answer_value="16", twin_answer_value="5").build(_req())
+    assert all(isinstance(t.solution_steps, list) for t in resp.practice_twins)
+    assert all(t.solution_steps for t in resp.practice_twins)
+
+
+def test_user_stuck_revision_reaims_hints():
+    from shared.schemas import RevisionFinding, RevisionReason, SessionRevision
+
+    fake = FakeContentGenerator(parent_answer_value="16")
+    builder = SessionBuilder(generator=fake)
+    rev = SessionRevision(
+        reason=RevisionReason.user_stuck,
+        findings=[
+            RevisionFinding(
+                rule="user_feedback",
+                severity="info",
+                message="I still don't understand how to set up the equation",
+                where="overall",
+            )
+        ],
+        prior_session_id="prior-uuid",
+        hints_seen=3,
+        generation=1,
+    )
+    resp = builder.build(
+        SessionBuildRequest(
+            parsed_problem=ParsedProblem(
+                problem_text="What is 20% of 80?",
+                skill="percent_of_number",
+            ),
+            rag_context=RagContext(),
+            revision=rev,
+        )
+    )
+    assert resp.revision_of == "prior-uuid"
+    assert resp.revision_reason == RevisionReason.user_stuck
+    assert resp.revision_generation == 1
+    assert resp.hints[0].targets_mistake is True
+    assert fake.last_revision_notes and "equation" in fake.last_revision_notes
+    assert "final answer" not in resp.hints[-1].text.lower() or "16" not in resp.hints[-1].text
 
 
 def test_endpoint_build_with_injected_builder():
@@ -132,3 +178,6 @@ def test_endpoint_build_with_injected_builder():
     assert isinstance(body["solution_steps"], list) and body["solution_steps"]
     assert "concept_summary" in body
     assert body["diagnosis"] is None  # no attempt supplied
+    assert body.get("revision_generation", 0) == 0
+    assert body.get("soft_repaired") is False
+    assert body["practice_twins"][0].get("solution_steps")

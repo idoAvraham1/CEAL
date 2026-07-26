@@ -7,9 +7,15 @@ ORIGINAL PROBLEM: {problem_text}
 GROUNDING NOTES (twin template to follow):
 {grounding_context}
 
-For each twin, give its own correct answer for the PARENT view and a difficulty
-tier. Use tiers from: "warm_up" (easier than the original), "at_level" (same),
-"stretch" (a little harder). The twin problem_text MUST NOT contain its answer.
+For each twin, give:
+- its own correct answer for the PARENT view
+- a short ordered worked solution (solution_steps) for the PARENT view only
+- a difficulty tier from: "warm_up" (easier than the original), "at_level"
+  (same), "stretch" (a little harder)
+
+The twin problem_text MUST NOT contain its answer. solution_steps are
+parent-only and must not appear in problem_text.
 
 Reply with STRICT JSON:
-{{"twins": [{{"problem_text": "...", "parent_answer": "...", "difficulty": "warm_up"}}, ...]}}
+{{"twins": [{{"problem_text": "...", "parent_answer": "...", "difficulty": "warm_up",
+  "solution_steps": ["step 1 ...", "step 2 ..."]}}, ...]}}

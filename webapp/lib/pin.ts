@@ -1,6 +1,6 @@
 // Browser-side PIN hashing (Phase 1 gate).
 //
-// NOTE: this is a *casual* barrier, not real security — the parent fields still
+// NOTE: this is a *casual* barrier, not real security: the parent fields still
 // reach the browser. Phase 2 replaces verifyParentPin() with a server "reveal"
 // endpoint. We still never store the raw 4 digits: only a salted hash.
 
