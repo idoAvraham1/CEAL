@@ -4,10 +4,11 @@ NO LangGraph node or LLM judge may import a vendor SDK directly. Everything
 goes through ``get_chat_model()`` / ``get_judge_model()`` so switching provider
 is an ``.env`` change only.
 
-Env (V1 default = OpenRouter):
+Env (set only what the service needs):
     MODEL_PROVIDER    openrouter | openai         (informational)
-    MODEL_NAME        e.g. meta-llama/llama-3.1-8b-instruct
-    JUDGE_MODEL_NAME  optional; defaults to MODEL_NAME
+    MODEL_NAME        generation (session / Ragas) — required by get_chat_model
+    JUDGE_MODEL_NAME  judges / classify — required by get_judge_model
+                      (falls back to MODEL_NAME if unset)
     OPENAI_API_KEY    provider key
     OPENAI_BASE_URL   https://openrouter.ai/api/v1 for OpenRouter; unset for OpenAI
 
@@ -42,6 +43,17 @@ def _base_url() -> Optional[str]:
     return url or None
 
 
+def _judge_model_name() -> str:
+    """Judge/classify model: JUDGE_MODEL_NAME, else MODEL_NAME."""
+    name = (os.getenv("JUDGE_MODEL_NAME") or os.getenv("MODEL_NAME") or "").strip()
+    if not name:
+        raise LLMConfigError(
+            "Missing JUDGE_MODEL_NAME (or MODEL_NAME fallback). "
+            "Set it in the service .env (see .env.example)."
+        )
+    return name
+
+
 def get_chat_model(*, temperature: float = 0.2, **kwargs: Any):
     """Generation model (hints, twins, parent answer)."""
     from langchain_openai import ChatOpenAI  # lazy import
@@ -56,11 +68,11 @@ def get_chat_model(*, temperature: float = 0.2, **kwargs: Any):
 
 
 def get_judge_model(*, temperature: float = 0.0, **kwargs: Any):
-    """Deterministic judge model (guardrails LLM judge, anti-spoil check)."""
+    """Deterministic judge / classify model (guardrails, RAG skill classify)."""
     from langchain_openai import ChatOpenAI  # lazy import
 
     return ChatOpenAI(
-        model=os.getenv("JUDGE_MODEL_NAME") or _require("MODEL_NAME"),
+        model=_judge_model_name(),
         api_key=_require("OPENAI_API_KEY"),
         base_url=_base_url(),
         temperature=temperature,
@@ -69,5 +81,9 @@ def get_judge_model(*, temperature: float = 0.0, **kwargs: Any):
 
 
 def llm_configured() -> bool:
-    """True when generation env vars are present (used to gate LLM judge)."""
-    return bool(os.getenv("MODEL_NAME") and os.getenv("OPENAI_API_KEY"))
+    """True when an API key and at least one model name are set."""
+    has_model = bool(
+        (os.getenv("JUDGE_MODEL_NAME") or "").strip()
+        or (os.getenv("MODEL_NAME") or "").strip()
+    )
+    return bool(os.getenv("OPENAI_API_KEY") and has_model)

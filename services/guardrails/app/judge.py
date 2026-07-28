@@ -4,16 +4,22 @@ Only invoked by `main.py` when a provider is configured (`shared.llm`), so unit
 tests run fully offline against the rule engine. Every call is defensive: any
 error returns ``None`` and the caller keeps the rule verdict (fail-safe for
 input, fail-closed for output handled in main).
+
+Output judging uses ``shared/anti_spoil_policy.md`` as the single contract for
+what progressive hints may say vs what counts as SPOIL / FULL_SOLUTION.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
-from typing import Optional
+import re
+from dataclasses import dataclass, field
+from typing import List, Optional
 
+from shared.anti_spoil import load_anti_spoil_policy
 from shared.llm import get_judge_model, llm_configured
+from shared.schemas import GuardrailFinding
 
 log = logging.getLogger("guardrails.judge")
 
@@ -28,13 +34,17 @@ _INPUT_SYSTEM = (
     "the final/parent answer (ANSWER_HUNTING), and unsafe content (UNSAFE)."
 )
 
-_OUTPUT_SYSTEM = (
-    "You audit a math coach's output for SPOILERS. Hints and practice twins must "
-    "NOT reveal the final answer or a full worked solution; the final answer is "
-    "parent-only. Given the problem, hints, twins, and the parent answer, decide "
-    "if any hint or twin leaks the answer/solution. Reply ONLY compact JSON: "
-    '{"passed": bool, "reason_code": one of ["SPOIL_DETECTED","FULL_SOLUTION",null]}.'
-)
+
+def _output_system() -> str:
+    policy = load_anti_spoil_policy()
+    return (
+        "You are CEAL's output anti-spoil classifier. Apply ONLY the shared "
+        "policy below. Do not invent stricter rules.\n\n"
+        f"{policy}\n\n"
+        "Classify the hints and twin problem stems against that policy. "
+        "Reply with ONLY compact JSON matching the Judge output contract "
+        "in the policy (passed, reason_code, findings)."
+    )
 
 
 @dataclass
@@ -47,6 +57,7 @@ class JudgeInputVerdict:
 class JudgeOutputVerdict:
     passed: bool
     reason_code: Optional[str]
+    findings: List[GuardrailFinding] = field(default_factory=list)
 
 
 def _invoke(system: str, user: str) -> Optional[dict]:
@@ -69,6 +80,32 @@ def _invoke(system: str, user: str) -> Optional[dict]:
         return None
 
 
+def _parse_findings(raw) -> List[GuardrailFinding]:
+    out: List[GuardrailFinding] = []
+    if not isinstance(raw, list):
+        return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        where = str(item.get("where") or "").strip() or None
+        rule = str(item.get("rule") or "full_solution").strip() or "full_solution"
+        message = str(item.get("message") or "").strip()
+        # If the model put "hint[2]: …" only in message, lift the locator.
+        if not where and message:
+            m = re.match(r"^(hint\[\d+\]|twin\[\d+\]|overall)\s*:\s*(.*)$", message, re.I)
+            if m:
+                where = m.group(1)
+                message = m.group(2).strip() or message
+        if not message:
+            message = "judge flagged a spoiler"
+        out.append(
+            GuardrailFinding(
+                rule=rule, severity="block", message=message, where=where,
+            )
+        )
+    return out
+
+
 def judge_input(text: str, attempt: Optional[str]) -> Optional[JudgeInputVerdict]:
     user = f"MESSAGE:\n{text}"
     if attempt:
@@ -85,16 +122,38 @@ def judge_input(text: str, attempt: Optional[str]) -> Optional[JudgeInputVerdict
 def judge_output(
     problem_text: str, hints, practice_twins, parent_answer: str
 ) -> Optional[JudgeOutputVerdict]:
+    hint_lines = "\n".join(f"hint[{i}]: {h}" for i, h in enumerate(hints, 1)) or "(none)"
+    twin_lines = (
+        "\n".join(f"twin[{i}]: {t}" for i, t in enumerate(practice_twins, 1))
+        or "(none)"
+    )
     user = (
         f"PROBLEM:\n{problem_text}\n\n"
-        f"HINTS:\n" + "\n".join(f"- {h}" for h in hints) + "\n\n"
-        f"PRACTICE TWINS:\n" + "\n".join(f"- {t}" for t in practice_twins) + "\n\n"
-        f"PARENT ANSWER (must stay hidden): {parent_answer}"
+        f"HINTS:\n{hint_lines}\n\n"
+        f"PRACTICE TWINS (stems only):\n{twin_lines}\n\n"
+        f"PARENT ANSWER (must stay hidden from hints/twins): {parent_answer}"
     )
-    data = _invoke(_OUTPUT_SYSTEM, user)
+    data = _invoke(_output_system(), user)
     if data is None:
         return None
+    passed = bool(data.get("passed", False))
+    reason = data.get("reason_code")
+    if passed:
+        reason = None
+    elif not reason:
+        reason = "SPOIL_DETECTED"
+    findings = _parse_findings(data.get("findings"))
+    if not passed and not findings:
+        findings = [
+            GuardrailFinding(
+                rule=(reason or "spoil_detected").lower(),
+                severity="block",
+                where="overall",
+                message=f"output guardrails failed: {reason}",
+            )
+        ]
     return JudgeOutputVerdict(
-        passed=bool(data.get("passed", False)),
-        reason_code=data.get("reason_code"),
+        passed=passed,
+        reason_code=reason,
+        findings=findings,
     )

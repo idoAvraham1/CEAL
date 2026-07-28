@@ -100,11 +100,11 @@ export function TwinWidget({
         </div>
       )}
 
-      {twin.parent_answer ? (
+      {steps.length > 0 || twin.parent_answer ? (
         <SolutionUnlock
           compact
           title="Twin solution"
-          subtitle="PIN unlocks this practice answer and steps."
+          subtitle="PIN unlocks the worked solution for this practice problem."
           answer={twin.parent_answer}
           solutionSteps={steps}
         />

@@ -16,7 +16,7 @@ report. **Do not change a response shape without updating both.**
 | guardrails | 8001 | `POST /v1/input/check`, `POST /v1/output/check`, `GET /healthz` | on-topic math, injection, anti-spoil audit of hints |
 | vision     | 8002 | `POST /v1/classify`, `POST /v1/analyse`, `GET /healthz` | printed/handwritten/not_math; OCR printed only |
 | rag        | 8003 | `POST /v1/query`, `POST /v1/classify-skill`, `GET /healthz` | skill classify + playbook/misconception/twin retrieval |
-| session    | 8004 | `POST /v1/build`, `GET /healthz` | LangGraph session from **provided** `rag_context` only — never calls RAG |
+| session    | 8004 | `POST /v1/build`, `POST /v1/repair`, `GET /healthz` | LangGraph session from **provided** `rag_context` only — never calls RAG; scoped hint/twin repair after output guardrails |
 
 ## Data ownership rule
 
@@ -60,6 +60,12 @@ Response `OutputCheckResponse`:
 { "passed": true, "reason_code": null, "findings": [], "judge_used": false }
 ```
 `reason_code` ∈ `SPOIL_DETECTED | FULL_SOLUTION | null`. Fail closed.
+
+Kid-facing spoil bar (progressive hints L1–L3 vs what counts as a fail) is
+defined once in `shared/anti_spoil_policy.md` and used by session hint prompts
+and the guardrails output LLM judge. Deterministic number/phrase rules run
+first; the judge may only make a clean rules verdict stricter, and should
+return `findings` with `where` (`hint[i]` / `twin[i]`) for repair notes.
 
 ## Session build
 
@@ -136,6 +142,44 @@ Optional rebuild context on `SessionBuildRequest`:
 
 `reason` ∈ `guardrail_failed | user_stuck`. Cap `generation` at 2 (1 auto
 guardrail repair + 1 user_stuck). Omit `revision` for a cold build (unchanged).
+
+**n8n auto-repair** after output guardrails fail should call `POST /v1/repair`
+(not a full `/v1/build` with `revision.reason=guardrail_failed`). Keep
+`/v1/build` + `revision` for **user_stuck** re-aims that may need the full graph.
+
+## Session repair
+
+Findings-scoped regen after output guardrails fail. Does **not** re-run parent
+answer, diagnose, or the full LangGraph build.
+
+Request `SessionRepairRequest`:
+```json
+{
+  "prior_session": { "...SessionResponse...": "..." },
+  "findings": [
+    {
+      "rule": "full_solution",
+      "severity": "block",
+      "message": "states the product",
+      "where": "hint[3]"
+    }
+  ],
+  "rag_context": { "chunks": [], "score": 0.0, "skill": null },
+  "attempt": null,
+  "request_id": "...",
+  "generation": 1
+}
+```
+
+`where` ∈ `hint[i] | twin[i] | overall | null`. Scope:
+- any `hint*` / `overall` / empty → regen hints only
+- any `twin*` → regen twins only
+- both present → regen both
+
+Response is a new `SessionResponse` with a new `session_id`,
+`revision_of = prior.session_id`, `revision_reason = guardrail_failed`.
+Unchanged fields (parent_answer, solution_steps, concept_summary, diagnosis,
+and non-targeted hints/twins) are copied from `prior_session`.
 
 ## RAG query
 

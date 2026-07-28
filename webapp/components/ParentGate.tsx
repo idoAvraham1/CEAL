@@ -4,12 +4,12 @@ import type { SessionResponse } from "@/lib/types";
 import { SolutionUnlock } from "@/components/SolutionUnlock";
 import { MathText } from "@/components/MathText";
 
-/** Main-exercise parent gate — answer, steps, concept, teaching notes. */
+/** Main-exercise parent gate — worked steps, concept, teaching notes. */
 export function ParentGate({ session }: { session: SessionResponse }) {
   return (
     <SolutionUnlock
-      answer={session.parent_answer}
       solutionSteps={session.solution_steps}
+      answer={session.parent_answer}
       extras={
         <>
           {session.concept_summary ? (

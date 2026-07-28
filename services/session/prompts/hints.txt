@@ -10,11 +10,37 @@ constraints or stuck points WITHOUT stating the final answer):
 GROUNDING NOTES (coaching strategy + misconceptions to use):
 {grounding_context}
 
+ANTI-SPOIL POLICY (must follow — same contract as the output guardrails judge):
+{anti_spoil_policy}
+
+LADDER RULES (math OK — finishing the work is not):
+- L1: Orient / misconception. No calculated results.
+- L2: Method with real math: formulas, variables, and numbers that
+  ALREADY appear in the PROBLEM. You may write equations the student
+  must still solve (e.g. 2*(12+W)=38). Do NOT state newly computed
+  intermediates (e.g. "W=7", "PB=5").
+- L3: Point at the last computation using given numbers and/or names
+  of quantities still to find (e.g. "area = (12 - square side) * W").
+  Do NOT fully substitute derived values (e.g. "(12-7)*7") and do NOT
+  evaluate the final answer.
+
+EXAMPLE A — fence 12 by 8, answer 40 (PASS):
+L1: fencing = perimeter, not area
+L2: perimeter = 2*(L+W); here L=12, W=8
+L3: write 2*(12+8) or 12+8+12+8, then compute
+FAIL: "answer is 40" / "2*(12+8)=40"
+
+EXAMPLE B — rectangle AB=12, perimeter 38; square cut; area of remainder (PASS):
+L1: use perimeter to find the unknown side; remaining shape uses its own sides
+L2: solve 2*(12+W)=38 for W; square side = W; remaining length = 12-W
+L3: area of remaining rectangle = (12-W)*W ; compute that product
+FAIL: "W=7" / "PB=5" / "(12-7)*7" / "area is 35"
+
 Produce exactly {num_hints} hints, from gentlest (level 1) to most specific
-(level {num_hints}). The most specific hint may set up the final step but MUST
-NOT state the final numeric/textual answer. If a diagnosed misconception is
-given, hint level 1 MUST gently address that specific misunderstanding (do not
-name the answer), and set "targets_mistake": true on it.
+(level {num_hints}). Follow the ladder rules and the anti-spoil policy above.
+If a diagnosed misconception is given, hint level 1 MUST gently address that
+specific misunderstanding (do not name the answer), and set
+"targets_mistake": true on it.
 If REVISION NOTES mention a spoiler leak, rewrite so those values/phrases never
 appear. If they describe what the student still doesn't understand, aim the
 ladder at that gap (especially levels 1–2) and set "targets_mistake": true on
@@ -22,5 +48,5 @@ the most relevant hint.
 
 Reply with STRICT JSON:
 {{"hints": [{{"level": 1, "text": "...", "targets_mistake": false}}, ...],
-  "teaching_notes": "one short sentence for the parent",
+  "teaching_notes": "one short sentence for the parent; use the same variable names as the hints (do not invent W if hints used x)",
   "misconceptions_used": ["short phrases"]}}

@@ -42,12 +42,15 @@ you add `OLLAMA_API_KEY`).
 
 | Action | Backend |
 | --- | --- |
-| **Send** (text only) | `POST /api/chat` → Ollama Cloud (anti-spoil system prompt) |
+| **Send** (text only) | `POST /api/chat` → Ollama Cloud; if a session card is in the thread, kid-safe session context is attached for follow-ups |
 | **Coach this** | `POST /api/coach` JSON → n8n session |
 | **Attach photo** | `POST /api/coach` multipart `file` → n8n vision branch |
+| **Ask Rad in chat** (after all hints) | Focuses the composer; Send clarifies that session — does **not** rebuild |
+
+Session rebuilds happen only inside n8n when **output guardrails** fail (one auto repair). Conversation titles come from the first user message (sidebar rename sticks).
 
 ```
-Send  ──► /api/chat ──► Ollama Cloud
+Send  ──► /api/chat ──► Ollama Cloud (+ optional session context)
 Coach / photo ──► /api/coach ──► n8n ──► guardrails · vision · rag · session
 ```
 

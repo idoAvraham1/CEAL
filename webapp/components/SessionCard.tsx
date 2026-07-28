@@ -12,18 +12,15 @@ import { Mascot } from "@/components/Mascot";
 
 export function SessionCard({
   session,
-  onStuck,
-  stuckBusy = false,
+  onAskClarify,
 }: {
   session: SessionResponse;
-  onStuck?: (feedback: string, hintsSeen: number) => void;
-  stuckBusy?: boolean;
+  onAskClarify?: () => void;
 }) {
   const diag = session.diagnosis?.detected ? session.diagnosis : null;
   const twinCount = session.practice_twins.length;
   const [solved, setSolved] = useState(() => new Set<number>());
   const gen = session.revision_generation ?? 0;
-  const stuckEnabled = Boolean(onStuck) && gen < 2;
 
   const pose = useMemo(() => {
     if (solved.size >= twinCount && twinCount > 0) return "cheer" as const;
@@ -76,12 +73,7 @@ export function SessionCard({
           <IconHint size={14} />
           Hints · one at a time
         </h3>
-        <HintList
-          hints={session.hints}
-          onStuck={onStuck}
-          stuckEnabled={stuckEnabled}
-          stuckBusy={stuckBusy}
-        />
+        <HintList hints={session.hints} onAskClarify={onAskClarify} />
       </div>
 
       <div className="ceal-sec">

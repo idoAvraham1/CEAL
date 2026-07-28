@@ -1,90 +1,117 @@
 # CEAL — Can't Escape Actual Learning
 
-A math homework coach for Israeli students (math through ~grade 9). It gives
+A math homework coach for Israeli students (grades 5–9). It gives
 **progressive hints + practice twins** and keeps the **final answer parent-only**
 — it never spoils the answer. App language: **English (V1)**.
 
 Core graded path:
 
 ```
-Test WebUI  →  n8n webhook  →  guardrails / vision / RAG / session  →  learning-session JSON
+Next.js webapp  →  n8n webhook  →  guardrails / vision / RAG / session  →  learning-session JSON
 ```
 
-## Architecture (4 services, one host)
+General chat (non-coach) goes through the webapp’s `/api/chat` → Ollama Cloud.
+Homework coaching (typed or worksheet photo) goes through `/api/coach` → n8n.
+Details: [`webapp/README.md`](webapp/README.md).
 
-| Service    | Port | Role |
-| ---------- | ---- | ---- |
-| guardrails | 8001 | input safety (on-topic, injection, answer-hunting) + output anti-spoil audit |
-| vision     | 8002 | classify `printed / handwritten / not_math`; OCR **printed only** |
-| rag        | 8003 | skill playbooks + misconceptions + twin templates (ChromaDB + Ragas eval) |
-| session    | 8004 | LangGraph session builder from **provided** `rag_context` — never calls RAG |
+## Architecture (4 services + webapp)
+
+| Piece      | Port / path | Role |
+| ---------- | ----------- | ---- |
+| webapp     | `:3000`     | Kid FE: landing, auth, unified chat; coach via n8n |
+| guardrails | `8001`      | input safety + output anti-spoil audit |
+| vision     | `8002`      | classify `printed / handwritten / not_math`; OCR **printed only** |
+| rag        | `8003`      | skill classify + playbook / misconception / twin retrieval |
+| session    | `8004`      | LangGraph session builder from **provided** `rag_context` — never calls RAG |
 
 **Key rule:** n8n calls RAG, then passes `rag_context` into session. Session
 never calls RAG. Empty/low-relevance context → `generic_fallback` playbook with
 `rag_hit: false`.
 
-See `docs/contracts.md` for the frozen API contracts and
-`math-hintcoach-architecture.mmd` for the flow diagram.
+See [`docs/contracts.md`](docs/contracts.md) for API contracts,
+[`docs/n8n.md`](docs/n8n.md) for the webhook flow, and
+[`docs/langgraph.md`](docs/langgraph.md) for the session graph.
 
 ## Repo layout
 
 ```
-shared/          frozen contracts (schemas/), skills.yaml + loader, llm.py factory
-services/        guardrails · vision · rag · session (each: app/ Dockerfile tests/ .env.example)
-n8n/flows/       importable n8n workflow exports
-webui-test/      minimal Gradio/Streamlit client that hits the n8n webhook
-docs/            contracts · rag-corpus · langgraph · monitoring
+shared/          schemas/, skills.yaml + loader, llm.py factory
+services/        guardrails · vision · rag · session
+webapp/          Next.js kid frontend (Supabase auth, chat, coach)
+n8n/flows/       importable n8n workflow (`ceal.json`)
+docs/            contracts · rag-corpus · langgraph · n8n · vision · monitoring
 docker-compose.yml + docker-compose.ec2.yml
+Makefile         test / up / skills-check helpers
 ```
 
 ## Run locally
 
-Prereqs: Docker + Docker Compose (services target Python 3.11).
+Prereqs: Docker + Docker Compose (services target Python 3.11). For the FE:
+Node 20+ and `npm` (see `webapp/README.md`).
 
 ```bash
 # 1. configure env per service (copy the examples, fill in your LLM key)
-cp services/guardrails/.env.example services/guardrails/.env   # etc.
+cp services/guardrails/.env.example services/guardrails/.env   # etc. for vision/rag/session
 
 # 2. bring up all four services on localhost:8001-8004
 docker compose up --build
+# or: make up
 
 # 3. smoke test
 curl localhost:8001/healthz
 curl -X POST localhost:8001/v1/input/check \
   -H 'content-type: application/json' \
   -d '{"text":"How do I find 20% of 80?"}'
+
+# 4. frontend (separate terminal)
+cd webapp && cp .env.local.example .env.local && npm install && npm run dev
 ```
 
-Run tests without Docker (repo root on PYTHONPATH):
+Run service tests without Docker (repo root on `PYTHONPATH`):
 
 ```bash
-pip install -r services/guardrails/requirements.txt
-make test-guardrails      # or: PYTHONPATH=. python -m pytest services/guardrails/tests -q
+pip install -r services/guardrails/requirements.txt   # or the service under test
+make test                 # all suites
+make test-guardrails      # or test-rag / test-session / test-vision
 make skills-check         # prints the loaded skills taxonomy
 ```
 
 ## LLM provider (OpenRouter now, OpenAI later)
 
-All LLM calls go through `shared/llm.py`. Switch provider by editing `.env`:
+All backend LLM calls go through `shared/llm.py`. Each service `.env` sets
+**only the model var it uses**:
 
-| Variable | OpenRouter (default) | OpenAI |
+| Service | Model env | Typical OpenRouter value |
 | --- | --- | --- |
-| `MODEL_PROVIDER` | `openrouter` | `openai` |
-| `MODEL_NAME` | `meta-llama/llama-3.1-8b-instruct` | `gpt-4.1-mini` |
-| `JUDGE_MODEL_NAME` | same or cheaper | optional |
-| `OPENAI_API_KEY` | OpenRouter key | OpenAI key |
-| `OPENAI_BASE_URL` | `https://openrouter.ai/api/v1` | unset |
+| session | `MODEL_NAME` | `xiaomi/mimo-v2.5` |
+| guardrails | `JUDGE_MODEL_NAME` | `meta-llama/llama-3.1-70b-instruct` |
+| rag (classify) | `JUDGE_MODEL_NAME` | `meta-llama/llama-3.1-8b-instruct` |
+
+Also set `OPENAI_API_KEY` + `OPENAI_BASE_URL=https://openrouter.ai/api/v1`
+(or omit base URL for OpenAI).
+
+Session optionally re-verifies the main parent answer **and each practice twin**
+when `SESSION_VERIFY_ANSWER=true` (extra LLM calls via the same `verify.txt` path).
 
 ## How n8n maps to services
 
-Webhook → input guardrails (8001) → intake branch (typed vs image; image →
-vision 8002) → parser (`{problem_text, skill, attempt}`, validated against
-`skills.yaml`) → RAG `/v1/query` (8003) → session `/v1/build` (8004, with
-`rag_context`) → output guardrails (8001) → respond with session JSON.
+```
+Webhook (typed JSON or multipart image)
+  → IF image? → Vision /v1/analyse (printed only; handwritten → retype)
+  → Guardrails Input /v1/input/check
+  → Classify Skill /v1/classify-skill
+  → RAG /v1/query → rag_context
+  → Session /v1/build (optional revision)
+  → Guardrails Output /v1/output/check
+       fail + generation < 1 → one rebuild with revision.reason=guardrail_failed
+  → Respond session JSON
+```
+
+The webapp keeps the session card and routes follow-up questions through
+session-aware chat (no `user_stuck` rebuild). Flow export: `n8n/flows/ceal.json`.
 
 Local n8n URLs: `http://localhost:800x` (n8n on host) or
-`http://host.docker.internal:800x` (n8n in Docker). Flow exports live in
-`n8n/flows/`.
+`http://host.docker.internal:800x` (n8n in Docker).
 
 ## EC2 URL swap
 
@@ -94,26 +121,26 @@ internal-only and reachable by container DNS (`http://rag:8003`, …); expose
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ec2.yml up --build -d
+# or: make up-ec2
 ```
 
-In n8n, swap the service base URLs from `localhost:800x` to the container names.
+In n8n, swap the service base URLs from `localhost` / `host.docker.internal`
+to the container names.
 
 ## Build status
 
 - [x] Monorepo scaffold + frozen contracts + `skills.yaml` + `shared/llm.py`
-- [x] **Guardrails** service + tests (30 tests)
-- [x] **RAG**: primary Israeli grades 5–9 scope + playbooks + `student_grade` soft re-rank + Ragas golden coverage (see `docs/rag-corpus.md`)
-- [x] **Session** (LangGraph): hints/twins/parent-answer, rag vs generic_fallback, anti-spoil self-check (9 tests)
-- [x] **n8n** single flow (`n8n/flows/ceal.json`, typed + image branch) + **Streamlit test client** (`webui-test/`) — see `docs/n8n.md`
-- [x] **Vision** (Route A: local Tesseract OCR heuristic, `printed|handwritten`, no trained model; 6 tests) — see `docs/vision.md`
-- [ ] Monitoring wiring (vendor TBD)
+- [x] **Guardrails** — input + output checks
+- [x] **Vision** — Route A local Tesseract (`printed|handwritten|not_math`); see `docs/vision.md`
+- [x] **RAG** — Israeli grades 5–9 primary scope, classify-skill, grade soft re-rank, Ragas golden set; see `docs/rag-corpus.md`
+- [x] **Session** (LangGraph) — hints / twins / parent answer + steps, optional verify, diagnosis, soft-repair, revision lineage; see `docs/langgraph.md`
+- [x] **n8n** single flow (`n8n/flows/ceal.json`) — typed + image, classify → RAG → build, one guardrail repair rebuild
+- [x] **Webapp** — Next.js Study Buddy (landing, `/for-parents`, auth, unified chat + coach + PIN unlock)
+- [ ] Monitoring wiring (vendor TBD; see `docs/monitoring.md`)
 - [ ] EC2 deploy
 
-_Note: the local `.venv/` is macOS-specific — don't copy it when exporting.
-On the target machine, run via Docker (`docker compose up`) or recreate a venv
-and `pip install -r services/<svc>/requirements.txt`._
+## Non-goals (current slice)
 
-## Non-goals (first slice)
-
-Full kid FE / coins economy · handwritten-math OCR solving · Hebrew · unrelated
-features · merging into one API.
+Hebrew UI · coins economy · handwritten-math OCR solving ·
+merging the four services into one API · server-side parent PIN reveal
+(Phase 1 PIN is browser-gated).

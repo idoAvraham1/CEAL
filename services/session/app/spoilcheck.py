@@ -1,8 +1,10 @@
 """Local anti-spoil self-check used by the graph to decide on regeneration.
 
-Same idea as the guardrails output audit (numeric-giveaway + explicit reveal),
-kept local so the session can self-correct BEFORE the authoritative guardrails
-output gate runs in n8n. Deterministic, offline.
+Same idea as the guardrails deterministic output audit (numeric-giveaway +
+explicit reveal), kept local so the session can self-correct BEFORE the
+authoritative guardrails gate runs in n8n. Progressive-hint intent is defined
+in ``shared/anti_spoil_policy.md`` (also injected into hints generation).
+Deterministic, offline.
 """
 
 from __future__ import annotations
@@ -100,7 +102,11 @@ def format_revision_notes(
             where = f.get("where") or ""
             msg = f.get("message") or ""
             rule = f.get("rule") or ""
-            bit = " — ".join(p for p in (where, rule, msg) if p)
+            # Avoid duplicating "hint[2]: hint[2]: …" when message already has where.
+            if where and msg.lower().startswith(str(where).lower()):
+                bit = " — ".join(p for p in (rule, msg) if p)
+            else:
+                bit = " — ".join(p for p in (where, rule, msg) if p)
             if bit:
                 lines.append(f"- {bit}")
         else:

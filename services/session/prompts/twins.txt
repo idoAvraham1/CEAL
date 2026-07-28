@@ -13,9 +13,17 @@ For each twin, give:
 - a difficulty tier from: "warm_up" (easier than the original), "at_level"
   (same), "stretch" (a little harder)
 
-The twin problem_text MUST NOT contain its answer. solution_steps are
-parent-only and must not appear in problem_text.
+The twin problem_text MUST NOT contain its answer, and MUST NOT embed the
+original problem's final answer. solution_steps are parent-only and must not
+appear in problem_text.
+
+Hard consistency rules (per twin):
+- The LAST solution_steps item MUST end with an evaluated result
+  (e.g. "... = 32" or "... = 32 cm²"), not an unevaluated expression.
+- parent_answer MUST be that same final value.
+- solution_steps must be SHORT and LINEAR: only correct moves.
+  Do NOT write wrong answers then correct them ("48 is incorrect; correct is 32").
 
 Reply with STRICT JSON:
 {{"twins": [{{"problem_text": "...", "parent_answer": "...", "difficulty": "warm_up",
-  "solution_steps": ["step 1 ...", "step 2 ..."]}}, ...]}}
+  "solution_steps": ["step 1 ...", "step 2 ... = <final>"]}}, ...]}}

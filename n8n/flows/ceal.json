@@ -1,7 +1,5 @@
 {
   "name": "CEAL",
-  "active": false,
-  "settings": { "executionOrder": "v1" },
   "nodes": [
     {
       "parameters": {
@@ -10,97 +8,136 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000001",
+      "id": "df031c4a-29b5-4b97-8a1b-b2b8fde89e2a",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [-960, 320],
+      "position": [
+        4048,
+        464
+      ],
       "webhookId": "ceal-session"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
           "combinator": "and",
           "conditions": [
             {
               "id": "cond-image",
               "leftValue": "={{ $binary && $binary.file ? true : false }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ]
         },
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000002",
+      "id": "49ad2419-c356-4580-b38c-cbe0ef4a9d5d",
       "name": "IF Image?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [-760, 320]
+      "position": [
+        4256,
+        464
+      ]
     },
     {
       "parameters": {
-        "language": "javaScript",
         "jsCode": "// Typed path: text + optional SessionRevision from the request body.\nconst body = ($json.body ?? $json) || {};\nconst text = (body.text ?? body.problem_text ?? '').toString();\nconst attempt = body.attempt ?? null;\nconst revision = body.revision ?? null;\nconst request_id = 'ceal-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt, revision } }];"
       },
-      "id": "00000000-0000-0000-0000-000000000003",
+      "id": "944bf49a-9f59-45bb-833a-36ce26cc2a36",
       "name": "Prep Typed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-560, 460]
+      "position": [
+        4560,
+        544
+      ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:8002/v1/analyse",
-        "contentType": "multipart-form-data",
         "sendBody": true,
+        "contentType": "multipart-form-data",
         "bodyParameters": {
           "parameters": [
-            { "parameterType": "formBinaryData", "name": "file", "inputDataFieldName": "file" }
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
           ]
         },
-        "options": { "timeout": 30000 }
+        "options": {
+          "timeout": 30000
+        }
       },
-      "id": "00000000-0000-0000-0000-000000000004",
+      "id": "3fcb414c-9496-4670-986d-7889f1baa89b",
       "name": "Vision Analyse",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [-560, 180]
+      "position": [
+        4560,
+        336
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
           "combinator": "and",
           "conditions": [
             {
               "id": "cond-printed",
               "leftValue": "={{ $json.label }}",
               "rightValue": "printed",
-              "operator": { "type": "string", "operation": "equals" }
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
           ]
         },
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000005",
+      "id": "556e3efd-01bd-4699-aaec-92bde8286fca",
       "name": "IF Printed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [-360, 180]
+      "position": [
+        4768,
+        448
+      ]
     },
     {
       "parameters": {
-        "language": "javaScript",
         "jsCode": "// Printed image path: problem text from OCR; forward optional revision.\nconst analyse = $json;\nconst text = (analyse.ocr_text || '').toString();\nconst body = (($('Webhook').item.json.body) || {});\nconst attempt = body.attempt ?? null;\nconst revision = body.revision ?? null;\nconst request_id = 'ceal-img-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);\nreturn [{ json: { request_id, text, attempt, revision } }];"
       },
-      "id": "00000000-0000-0000-0000-000000000006",
+      "id": "be29a99a-72a3-42a5-b1c7-1047c44cb473",
       "name": "Prep From OCR",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-160, 60]
+      "position": [
+        4992,
+        432
+      ]
     },
     {
       "parameters": {
@@ -108,22 +145,27 @@
         "responseBody": "={{ { \"allowed\": false, \"reason_code\": \"HANDWRITTEN\", \"refusal\": \"I can't read handwritten math yet. Please type your problem using the math keyboard and I'll coach you through it with hints!\", \"vision\": { \"label\": $json.label, \"confidence\": $json.confidence } } }}",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000007",
+      "id": "bf016440-506d-4e7c-b332-728dc4b1767e",
       "name": "Respond Retype",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [-160, 300]
+      "position": [
+        5072,
+        752
+      ]
     },
     {
       "parameters": {
-        "language": "javaScript",
         "jsCode": "// Convergence: package text for guardrails then skill classification.\n// When revision.reason is user_stuck, also scan feedback messages via guardrails_attempt.\nconst src = $json;\nconst text = (src.text || '').toString();\nconst attempt = src.attempt ?? null;\nconst revision = src.revision ?? null;\nconst request_id = src.request_id;\nlet guardrails_attempt = attempt;\nif (revision && revision.reason === 'user_stuck' && Array.isArray(revision.findings)) {\n  const fb = revision.findings.map(f => (f && f.message) || '').filter(Boolean).join('\\n');\n  if (fb) guardrails_attempt = [attempt, fb].filter(Boolean).join('\\n');\n}\nreturn [{ json: { request_id, text, attempt, revision, guardrails_attempt } }];"
       },
-      "id": "00000000-0000-0000-0000-000000000010",
+      "id": "da31e03a-0fd4-4118-ad86-f3fb337f9f3d",
       "name": "Prep Problem",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [40, 320]
+      "position": [
+        5232,
+        432
+      ]
     },
     {
       "parameters": {
@@ -132,35 +174,52 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"text\": $json.text, \"attempt\": $json.guardrails_attempt ?? $json.attempt, \"request_id\": $json.request_id } }}",
-        "options": { "timeout": 15000 }
+        "options": {
+          "timeout": 15000
+        }
       },
-      "id": "00000000-0000-0000-0000-000000000009",
+      "id": "35d0b322-62aa-4a91-b80a-591184b82e82",
       "name": "Guardrails Input",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [240, 320]
+      "position": [
+        5424,
+        432
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
           "combinator": "and",
           "conditions": [
             {
               "id": "cond-allowed",
               "leftValue": "={{ $json.allowed }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ]
         },
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-00000000000a",
+      "id": "3e94551b-62e2-483b-b16f-a4bec97fbaa5",
       "name": "IF Allowed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [440, 320]
+      "position": [
+        5664,
+        432
+      ]
     },
     {
       "parameters": {
@@ -168,11 +227,14 @@
         "responseBody": "={{ { \"allowed\": false, \"reason_code\": $json.reason_code, \"refusal\": $json.refusal_message } }}",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-00000000000b",
+      "id": "41e49734-c4ae-4697-9ff5-bfc7ad5b071e",
       "name": "Respond Refusal",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [640, 480]
+      "position": [
+        5856,
+        752
+      ]
     },
     {
       "parameters": {
@@ -181,24 +243,31 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"text\": $('Prep Problem').item.json.text, \"request_id\": $('Prep Problem').item.json.request_id } }}",
-        "options": { "timeout": 30000 }
+        "options": {
+          "timeout": 30000
+        }
       },
-      "id": "00000000-0000-0000-0000-000000000011",
+      "id": "82b358fd-5f57-4705-bae1-65f790594145",
       "name": "Classify Skill",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [640, 200]
+      "position": [
+        5888,
+        416
+      ]
     },
     {
       "parameters": {
-        "language": "javaScript",
         "jsCode": "// Attach classified skill onto parsed_problem for RAG + session; forward revision.\nconst prep = $('Prep Problem').item.json;\nconst cls = $json;\nconst skill = (cls.skill || 'unknown').toString();\nreturn [{\n  json: {\n    request_id: prep.request_id,\n    text: prep.text,\n    skill_confidence: cls.confidence ?? null,\n    skill_method: cls.method ?? null,\n    revision: prep.revision ?? null,\n    parsed_problem: {\n      problem_text: prep.text,\n      skill,\n      attempt: prep.attempt ?? null,\n    },\n  },\n}];"
       },
-      "id": "00000000-0000-0000-0000-000000000008",
+      "id": "0617074c-bc6c-4938-b4b0-2dca8de627ec",
       "name": "Parse Problem",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [840, 200]
+      "position": [
+        6112,
+        416
+      ]
     },
     {
       "parameters": {
@@ -207,13 +276,18 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"problem_text\": $('Parse Problem').item.json.parsed_problem.problem_text, \"skill\": $('Parse Problem').item.json.parsed_problem.skill, \"skill_confidence\": $('Parse Problem').item.json.skill_confidence, \"top_k\": 4, \"request_id\": $('Parse Problem').item.json.request_id } }}",
-        "options": { "timeout": 20000 }
+        "options": {
+          "timeout": 20000
+        }
       },
-      "id": "00000000-0000-0000-0000-00000000000c",
+      "id": "d2575f02-0866-4027-9ab0-fc83f063f3b6",
       "name": "RAG Query",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1040, 200]
+      "position": [
+        6336,
+        416
+      ]
     },
     {
       "parameters": {
@@ -222,13 +296,18 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"parsed_problem\": $('Parse Problem').item.json.parsed_problem, \"rag_context\": { \"chunks\": $json.chunks, \"score\": $json.score, \"skill\": $json.skill }, \"request_id\": $('Parse Problem').item.json.request_id, \"revision\": $('Parse Problem').item.json.revision || null } }}",
-        "options": { "timeout": 60000 }
+        "options": {
+          "timeout": 240000
+        }
       },
-      "id": "00000000-0000-0000-0000-00000000000d",
+      "id": "e3869812-7797-46a4-9a62-fb04bbcbde7b",
       "name": "Build Session",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1240, 200]
+      "position": [
+        6560,
+        416
+      ]
     },
     {
       "parameters": {
@@ -237,35 +316,52 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"problem_text\": $json.problem_text, \"hints\": $json.hints.map(h => h.text), \"practice_twins\": $json.practice_twins.map(t => t.problem_text), \"parent_answer\": $json.parent_answer, \"request_id\": $json.request_id } }}",
-        "options": { "timeout": 20000 }
+        "options": {
+          "timeout": 60000
+        }
       },
-      "id": "00000000-0000-0000-0000-00000000000e",
+      "id": "465630fa-07ab-4dca-903b-ddffd3947adf",
       "name": "Guardrails Output",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1440, 200]
+      "position": [
+        6784,
+        416
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
           "combinator": "and",
           "conditions": [
             {
               "id": "cond-output-ok",
               "leftValue": "={{ $json.passed }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ]
         },
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000020",
+      "id": "aa801722-51d3-46fe-b52d-68d9a6a63218",
       "name": "IF Output OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1640, 200]
+      "position": [
+        6928,
+        416
+      ]
     },
     {
       "parameters": {
@@ -273,59 +369,81 @@
         "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $('Guardrails Output').item.json.passed, \"reason_code\": $('Guardrails Output').item.json.reason_code } } }}",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-00000000000f",
+      "id": "1bd87f5e-5519-4d39-84ed-0169476149c6",
       "name": "Respond Session",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1860, 80]
+      "position": [
+        7152,
+        288
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
           "combinator": "and",
           "conditions": [
             {
               "id": "cond-can-repair",
               "leftValue": "={{ ($('Build Session').item.json.revision_generation || 0) < 1 }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ]
         },
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000021",
+      "id": "eb11d5d4-4771-4117-b9e2-0d1b274438a7",
       "name": "IF Can Repair?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1640, 360]
+      "position": [
+        7088,
+        640
+      ]
     },
     {
       "parameters": {
-        "language": "javaScript",
-        "jsCode": "// Map output-check findings into SessionRevision for one rebuild.\nconst session = $('Build Session').item.json;\nconst check = $('Guardrails Output').item.json;\nconst parsed = $('Parse Problem').item.json;\nconst rag = $('RAG Query').item.json;\nconst findings = (check.findings || []).map(f => {\n  const m = (f.message || '').toString();\n  const whereMatch = m.match(/^(hint\\[\\d+\\]|twin\\[\\d+\\])/i);\n  return {\n    rule: (f.rule || 'answer_value_leak').toString(),\n    severity: (f.severity || 'block').toString(),\n    message: m,\n    where: whereMatch ? whereMatch[1] : null,\n  };\n});\nif (!findings.length && check.reason_code) {\n  findings.push({\n    rule: check.reason_code.toString().toLowerCase(),\n    severity: 'block',\n    message: 'Output guardrails failed: ' + check.reason_code,\n    where: 'overall',\n  });\n}\nreturn [{\n  json: {\n    parsed_problem: parsed.parsed_problem,\n    rag_context: { chunks: rag.chunks || [], score: rag.score || 0, skill: rag.skill || null },\n    request_id: parsed.request_id,\n    revision: {\n      reason: 'guardrail_failed',\n      findings,\n      prior_session_id: session.session_id,\n      generation: 1,\n    },\n  },\n}];"
+        "jsCode": "// Map output-check findings into SessionRepairRequest (hints/twins only).\nconst session = $('Build Session').item.json;\nconst check = $('Guardrails Output').item.json;\nconst parsed = $('Parse Problem').item.json;\nconst rag = $('RAG Query').item.json;\nconst findings = (check.findings || []).map(f => {\n  const m = (f.message || '').toString();\n  const whereField = (f.where || '').toString().trim();\n  const whereMatch = m.match(/^(hint\\[\\d+\\]|twin\\[\\d+\\])/i);\n  return {\n    rule: (f.rule || 'answer_value_leak').toString(),\n    severity: (f.severity || 'block').toString(),\n    message: m,\n    where: whereField || (whereMatch ? whereMatch[1] : null),\n  };\n});\nif (!findings.length && check.reason_code) {\n  findings.push({\n    rule: check.reason_code.toString().toLowerCase(),\n    severity: 'block',\n    message: 'Output guardrails failed: ' + check.reason_code,\n    where: 'overall',\n  });\n}\nreturn [{\n  json: {\n    prior_session: session,\n    findings,\n    rag_context: { chunks: rag.chunks || [], score: rag.score || 0, skill: rag.skill || null },\n    attempt: (parsed.parsed_problem && parsed.parsed_problem.attempt) || null,\n    request_id: parsed.request_id,\n    generation: 1,\n  },\n}];"
       },
-      "id": "00000000-0000-0000-0000-000000000022",
+      "id": "f4580ddf-b31f-43dc-9112-1dfef2e3ddbe",
       "name": "Map Guardrail Revision",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1860, 320]
+      "position": [
+        7344,
+        624
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://host.docker.internal:8004/v1/build",
+        "url": "http://host.docker.internal:8004/v1/repair",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { \"parsed_problem\": $json.parsed_problem, \"rag_context\": $json.rag_context, \"request_id\": $json.request_id, \"revision\": $json.revision } }}",
-        "options": { "timeout": 60000 }
+        "jsonBody": "={{ { \"prior_session\": $json.prior_session, \"findings\": $json.findings, \"rag_context\": $json.rag_context, \"attempt\": $json.attempt, \"request_id\": $json.request_id, \"generation\": $json.generation } }}",
+        "options": {
+          "timeout": 120000
+        }
       },
-      "id": "00000000-0000-0000-0000-000000000023",
+      "id": "e034fb40-01c9-4a9d-a76f-d6802bfd367c",
       "name": "Build Session Repair",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2080, 320]
+      "position": [
+        7552,
+        624
+      ]
     },
     {
       "parameters": {
@@ -334,13 +452,18 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"problem_text\": $json.problem_text, \"hints\": $json.hints.map(h => h.text), \"practice_twins\": $json.practice_twins.map(t => t.problem_text), \"parent_answer\": $json.parent_answer, \"request_id\": $json.request_id } }}",
-        "options": { "timeout": 20000 }
+        "options": {
+          "timeout": 60000
+        }
       },
-      "id": "00000000-0000-0000-0000-000000000024",
+      "id": "1a935699-97ff-4002-8e4f-d9667434d104",
       "name": "Guardrails Output Repair",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2300, 320]
+      "position": [
+        7744,
+        624
+      ]
     },
     {
       "parameters": {
@@ -348,11 +471,14 @@
         "responseBody": "={{ { ...$('Build Session Repair').item.json, \"output_guardrails\": { \"passed\": $json.passed, \"reason_code\": $json.reason_code } } }}",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000025",
+      "id": "f373747a-9894-4bac-ab11-62f3f2d63a1b",
       "name": "Respond Session Repair",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [2520, 320]
+      "position": [
+        7952,
+        624
+      ]
     },
     {
       "parameters": {
@@ -360,57 +486,417 @@
         "responseBody": "={{ { ...$('Build Session').item.json, \"output_guardrails\": { \"passed\": $('Guardrails Output').item.json.passed, \"reason_code\": $('Guardrails Output').item.json.reason_code } } }}",
         "options": {}
       },
-      "id": "00000000-0000-0000-0000-000000000026",
+      "id": "c876ba57-261d-4eea-8d71-95c443484be2",
       "name": "Respond Session Soft",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1860, 500]
+      "position": [
+        7344,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## CEAL · Overview\nWebhook coach pipeline:\n**vision → input guardrails → RAG → session → output anti-spoil**\n\n- Session **never** calls RAG (`rag_context` is passed in)\n- Entry: `POST /webhook/ceal-session`\n- Models: Xiaomi (session) · Llama (guardrails + classify)",
+        "height": 336,
+        "width": 356
+      },
+      "id": "2ed454b8-aab4-4b56-beca-89c314aae06a",
+      "name": "Sticky Note — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3664,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Color legend\n- **Yellow** - overview\n- **Blue** - intake / HTTP\n- **Purple** - AI / LLM path\n- **Orange** - config / timeouts\n- **Green** - success response\n- **Red** - refuse / repair\n- **Gray** - reference",
+        "height": 268,
+        "width": 356,
+        "color": 7
+      },
+      "id": "90ad6343-b874-4443-b49b-22405dbb2fd3",
+      "name": "Sticky Note — Color Legend",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3664,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## EC2 URL swap\n| Local (Docker n8n) | EC2 (same host) |\n| --- | --- |\n| `host.docker.internal:8001` | `guardrails:8001` |\n| `:8002` | `vision:8002` |\n| `:8003` | `rag:8003` |\n| `:8004` | `session:8004` |\n\nExpose **webhook only**; keep APIs on internal `ceal` network.",
+        "height": 384,
+        "width": 356,
+        "color": 2
+      },
+      "id": "1fd3ff7a-c6b1-4622-a29d-c853039f4689",
+      "name": "Sticky Note — EC2 URLs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3664,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Intake\nImage → Vision `/analyse` (printed, 30s) · handwritten → Retype.\nTyped → Prep Typed. Both merge at **Prep Problem**.",
+        "height": 760,
+        "width": 1088,
+        "color": 5
+      },
+      "id": "f5f0384c-6ebe-4fc0-81dd-0dcbd2ba88a1",
+      "name": "Sticky Note — Intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4016,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Input safety\nGuardrails `/v1/input/check` **before** classify/RAG (15s).\nFail → Respond Refusal.",
+        "height": 760,
+        "width": 560,
+        "color": 5
+      },
+      "id": "5e091ada-b58e-4671-a6e9-2932fa03edac",
+      "name": "Sticky Note — Input Safety",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5072,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3 · RAG + Session\nClassify (Llama) → RAG query → **Build Session** (Xiaomi) → Output anti-spoil.\nSession does not call RAG.",
+        "height": 760,
+        "width": 1444,
+        "color": 6
+      },
+      "id": "322e94cd-77a9-4dc9-a985-ef8baca18d99",
+      "name": "Sticky Note — RAG and Session",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5632,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Timeouts (Xiaomi)\nBuild **240s** · Repair **/v1/repair 120s** · Output check **60s** · Classify 30s · RAG 20s.\nHappy path ~1.5–2 min - do not cut Build below ~180s.",
+        "height": 188,
+        "width": 360,
+        "color": 2
+      },
+      "id": "c8e45396-8db2-4e18-920f-f08252fe1241",
+      "name": "Sticky Note — Timeouts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3664,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Happy path\nOutput **passed** → Respond Session (+ `output_guardrails`).",
+        "height": 308,
+        "width": 1064,
+        "color": 4
+      },
+      "id": "d5235f52-7a2c-4d45-a888-3e288bdf9870",
+      "name": "Sticky Note — Happy Path",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7072,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 · Repair (once)\nOutput fail + `revision_generation < 1` → Map → `POST /v1/repair` (hints/twins only from findings.where) → re-check.\nElse → Respond Soft. Scoped repair avoids full graph rebuild.",
+        "height": 460,
+        "width": 1072,
+        "color": 3
+      },
+      "id": "6bd8e33d-4fa1-4998-945d-d2299a325436",
+      "name": "Sticky Note — Repair Path",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7072,
+        432
+      ]
     }
   ],
+  "pinData": {},
   "connections": {
-    "Webhook": { "main": [[{ "node": "IF Image?", "type": "main", "index": 0 }]] },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF Image?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "IF Image?": {
       "main": [
-        [{ "node": "Vision Analyse", "type": "main", "index": 0 }],
-        [{ "node": "Prep Typed", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Vision Analyse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prep Typed",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Vision Analyse": { "main": [[{ "node": "IF Printed?", "type": "main", "index": 0 }]] },
+    "Prep Typed": {
+      "main": [
+        [
+          {
+            "node": "Prep Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vision Analyse": {
+      "main": [
+        [
+          {
+            "node": "IF Printed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "IF Printed?": {
       "main": [
-        [{ "node": "Prep From OCR", "type": "main", "index": 0 }],
-        [{ "node": "Respond Retype", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Prep From OCR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Retype",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Prep Typed": { "main": [[{ "node": "Prep Problem", "type": "main", "index": 0 }]] },
-    "Prep From OCR": { "main": [[{ "node": "Prep Problem", "type": "main", "index": 0 }]] },
-    "Prep Problem": { "main": [[{ "node": "Guardrails Input", "type": "main", "index": 0 }]] },
-    "Guardrails Input": { "main": [[{ "node": "IF Allowed?", "type": "main", "index": 0 }]] },
+    "Prep From OCR": {
+      "main": [
+        [
+          {
+            "node": "Prep Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Problem": {
+      "main": [
+        [
+          {
+            "node": "Guardrails Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrails Input": {
+      "main": [
+        [
+          {
+            "node": "IF Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "IF Allowed?": {
       "main": [
-        [{ "node": "Classify Skill", "type": "main", "index": 0 }],
-        [{ "node": "Respond Refusal", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Classify Skill",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Refusal",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Classify Skill": { "main": [[{ "node": "Parse Problem", "type": "main", "index": 0 }]] },
-    "Parse Problem": { "main": [[{ "node": "RAG Query", "type": "main", "index": 0 }]] },
-    "RAG Query": { "main": [[{ "node": "Build Session", "type": "main", "index": 0 }]] },
-    "Build Session": { "main": [[{ "node": "Guardrails Output", "type": "main", "index": 0 }]] },
-    "Guardrails Output": { "main": [[{ "node": "IF Output OK?", "type": "main", "index": 0 }]] },
+    "Classify Skill": {
+      "main": [
+        [
+          {
+            "node": "Parse Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Problem": {
+      "main": [
+        [
+          {
+            "node": "RAG Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RAG Query": {
+      "main": [
+        [
+          {
+            "node": "Build Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Session": {
+      "main": [
+        [
+          {
+            "node": "Guardrails Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrails Output": {
+      "main": [
+        [
+          {
+            "node": "IF Output OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "IF Output OK?": {
       "main": [
-        [{ "node": "Respond Session", "type": "main", "index": 0 }],
-        [{ "node": "IF Can Repair?", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Respond Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF Can Repair?",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "IF Can Repair?": {
       "main": [
-        [{ "node": "Map Guardrail Revision", "type": "main", "index": 0 }],
-        [{ "node": "Respond Session Soft", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Map Guardrail Revision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Session Soft",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Map Guardrail Revision": { "main": [[{ "node": "Build Session Repair", "type": "main", "index": 0 }]] },
-    "Build Session Repair": { "main": [[{ "node": "Guardrails Output Repair", "type": "main", "index": 0 }]] },
-    "Guardrails Output Repair": { "main": [[{ "node": "Respond Session Repair", "type": "main", "index": 0 }]] }
-  }
+    "Map Guardrail Revision": {
+      "main": [
+        [
+          {
+            "node": "Build Session Repair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Session Repair": {
+      "main": [
+        [
+          {
+            "node": "Guardrails Output Repair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrails Output Repair": {
+      "main": [
+        [
+          {
+            "node": "Respond Session Repair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "6a04bee4-16c8-44dd-bb96-a8f68ab1494d",
+  "meta": {
+    "instanceId": "ce2bc86535d7d0c864687902389e4683bfa52770a28941e46f2df30ff2f77ac4"
+  },
+  "nodeGroups": [],
+  "id": "o3pXIUevEGHFUFc2",
+  "tags": []
 }

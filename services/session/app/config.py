@@ -24,7 +24,8 @@ class Settings:
     num_hints: int = int(os.getenv("SESSION_NUM_HINTS", "3"))
     num_twins: int = int(os.getenv("SESSION_NUM_TWINS", "2"))
 
-    # Independently re-derive & self-correct the parent answer (extra LLM call).
+    # Independently re-derive & self-correct parent answers (extra LLM calls):
+    # main problem once, plus once per practice twin. Same verify.txt path.
     # The heavy session path is deliberately allowed to be expensive.
     verify_answer: bool = os.getenv("SESSION_VERIFY_ANSWER", "true").lower() in {
         "1", "true", "yes", "on",

@@ -5,6 +5,10 @@ import { useAuth } from "@/lib/auth";
 import { gradeBand } from "@/lib/theme";
 import { requestChat, requestCoaching } from "@/lib/api";
 import { isRefusal, type SessionResponse } from "@/lib/types";
+import {
+  buildSessionContext,
+  latestSession,
+} from "@/lib/sessionContext";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AccountMenu } from "@/components/AccountMenu";
 import { MobileMenuButton, SiteHeader } from "@/components/SiteHeader";
@@ -41,20 +45,15 @@ function deriveMeta(messages: ThreadMessage[]): {
   title: string;
   kind: ConversationKind;
 } {
-  const sessionMsg = messages.find((m) => m.kind === "session");
   const isCoach = messages.some(
     (m) => m.kind === "session" || m.kind === "refusal",
   );
   let title = "New chat";
-  if (sessionMsg && sessionMsg.kind === "session" && sessionMsg.session.skill) {
-    title = sessionMsg.session.skill;
-  } else {
-    const firstUser = messages.find((m) => m.kind === "user");
-    if (firstUser && firstUser.kind === "user") {
-      const t = firstUser.text?.trim();
-      if (t) title = t.length > 40 ? `${t.slice(0, 40)}…` : t;
-      else if (firstUser.imageUrl || firstUser.attempt) title = "Worksheet photo";
-    }
+  const firstUser = messages.find((m) => m.kind === "user");
+  if (firstUser && firstUser.kind === "user") {
+    const t = firstUser.text?.trim();
+    if (t) title = t.length > 28 ? `${t.slice(0, 28)}…` : t;
+    else if (firstUser.imageUrl || firstUser.attempt) title = "Worksheet photo";
   }
   return { title, kind: isCoach ? "coach" : "chat" };
 }
@@ -107,6 +106,7 @@ function ChatPanel() {
   }, [userId, refreshConversations]);
 
   // Persist once per completed turn: create on first turn, update after.
+  // Title is set only on create so sidebar renames stick.
   useEffect(() => {
     if (busy || !userId || messages.length === 0 || savingRef.current) return;
     if (skipNextSaveRef.current) {
@@ -131,7 +131,7 @@ function ChatPanel() {
             rememberActive(id);
           }
         } else {
-          await saveThread(activeIdRef.current, messages, { title, kind });
+          await saveThread(activeIdRef.current, messages, { kind });
         }
         await refreshConversations();
       } finally {
@@ -259,6 +259,11 @@ function ChatPanel() {
   }
 
   async function runChat(text: string) {
+    const activeSession = latestSession(messages);
+    const sessionContext = activeSession
+      ? buildSessionContext(activeSession)
+      : null;
+
     push({ id: newId(), kind: "user", text });
     setBusy(true);
     setBusyKind("chat");
@@ -273,7 +278,7 @@ function ChatPanel() {
         { role: "user" as const, content: text },
       ].filter((m) => m.content);
 
-      const reply = await requestChat(history);
+      const reply = await requestChat(history, sessionContext);
       push({ id: newId(), kind: "assistant", text: reply });
     } catch (err) {
       push({
@@ -283,70 +288,6 @@ function ChatPanel() {
           err instanceof Error
             ? `Chat hiccup: ${err.message}`
             : "Chat hiccup. Try again.",
-      });
-    } finally {
-      setBusy(false);
-      setBusyKind(null);
-    }
-  }
-
-  async function runStuckRevision(
-    session: SessionResponse,
-    feedback: string,
-    hintsSeen: number,
-  ) {
-    const gen = (session.revision_generation ?? 0) + 1;
-    if (gen > 2) return;
-
-    push({
-      id: newId(),
-      kind: "user",
-      text: `Still stuck: ${feedback}`,
-    });
-    setBusy(true);
-    setBusyKind("coach");
-    try {
-      const result = await requestCoaching({
-        text: session.problem_text,
-        attempt: null,
-        grade: profile?.grade ?? null,
-        revision: {
-          reason: "user_stuck",
-          findings: [
-            {
-              rule: "user_feedback",
-              severity: "info",
-              message: feedback,
-              where: "overall",
-            },
-          ],
-          prior_session_id: session.session_id,
-          hints_seen: hintsSeen,
-          generation: gen,
-        },
-      });
-      if (isRefusal(result)) {
-        push({
-          id: newId(),
-          kind: "refusal",
-          text: result.refusal,
-          reason: result.reason_code,
-        });
-      } else {
-        push({
-          id: newId(),
-          kind: "session",
-          session: result as SessionResponse,
-        });
-      }
-    } catch (err) {
-      push({
-        id: newId(),
-        kind: "assistant",
-        text:
-          err instanceof Error
-            ? `Couldn't rebuild hints: ${err.message}`
-            : "Couldn't rebuild hints.",
       });
     } finally {
       setBusy(false);
@@ -387,10 +328,7 @@ function ChatPanel() {
             ) : (
               <MessageList
                 messages={messages}
-                stuckBusy={busy && busyKind === "coach"}
-                onSessionStuck={(session, feedback, hintsSeen) => {
-                  void runStuckRevision(session, feedback, hintsSeen);
-                }}
+                onAskClarify={() => composerRef.current?.focusChat()}
               />
             )}
             {busy && busyKind === "coach" && <CoachStatus />}

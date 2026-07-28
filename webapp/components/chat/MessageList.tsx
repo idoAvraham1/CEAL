@@ -1,6 +1,5 @@
 "use client";
 
-import type { SessionResponse } from "@/lib/types";
 import { SessionCard } from "@/components/SessionCard";
 import { MathText } from "@/components/MathText";
 import { Mascot } from "@/components/Mascot";
@@ -9,16 +8,10 @@ import type { ThreadMessage } from "@/components/chat/types";
 
 export function MessageList({
   messages,
-  onSessionStuck,
-  stuckBusy = false,
+  onAskClarify,
 }: {
   messages: ThreadMessage[];
-  onSessionStuck?: (
-    session: SessionResponse,
-    feedback: string,
-    hintsSeen: number,
-  ) => void;
-  stuckBusy?: boolean;
+  onAskClarify?: () => void;
 }) {
   return (
     <div className="flex flex-col gap-2.5 py-1">
@@ -74,13 +67,7 @@ export function MessageList({
             <div key={m.id} className="w-full max-w-2xl self-start">
               <SessionCard
                 session={m.session}
-                stuckBusy={stuckBusy}
-                onStuck={
-                  onSessionStuck
-                    ? (feedback, hintsSeen) =>
-                        onSessionStuck(m.session, feedback, hintsSeen)
-                    : undefined
-                }
+                onAskClarify={onAskClarify}
               />
             </div>
           );

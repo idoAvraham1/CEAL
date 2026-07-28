@@ -28,6 +28,7 @@ from .models import (  # noqa: F401
     RevisionFinding,
     SessionRevision,
     SessionBuildRequest,
+    SessionRepairRequest,
     SessionResponse,
     Grounding,
     SkillClassifyRequest,
@@ -57,6 +58,7 @@ __all__ = [
     "RevisionFinding",
     "SessionRevision",
     "SessionBuildRequest",
+    "SessionRepairRequest",
     "SessionResponse",
     "Grounding",
 ]

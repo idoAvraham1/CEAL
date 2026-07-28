@@ -1,7 +1,11 @@
 """Output anti-spoil engine.
 
 Audits a generated session (hints + twin problem texts) for leakage of the
-final, parent-only answer or a full worked solution. Fails closed.
+final, parent-only answer or a finished calculation. Fails closed.
+
+This module is the deterministic first gate. The shared contract for what
+progressive hints may say (L1–L3 setup vs fail) lives in
+``shared/anti_spoil_policy.md`` and is also applied by the optional LLM judge.
 
 Heuristics (deterministic, offline):
   * Extract the *answer values* from `parent_answer` that are NOT already
@@ -99,7 +103,8 @@ def check_output(
                 GuardrailFinding(
                     rule="full_solution",
                     severity="block",
-                    message=f"{where}: reveals answer value {leaked} with explicit phrasing",
+                    where=where,
+                    message=f"reveals answer value {leaked} with explicit phrasing",
                 )
             )
         elif leaked:
@@ -108,7 +113,8 @@ def check_output(
                 GuardrailFinding(
                     rule="answer_value_leak",
                     severity="block",
-                    message=f"{where}: contains answer value {leaked}",
+                    where=where,
+                    message=f"contains answer value {leaked}",
                 )
             )
         elif has_reveal and answer_vals_present:
@@ -117,8 +123,9 @@ def check_output(
                 GuardrailFinding(
                     rule="full_solution",
                     severity="block",
+                    where=where,
                     message=(
-                        f"{where}: explicit reveal phrasing states answer value "
+                        f"explicit reveal phrasing states answer value "
                         f"{answer_vals_present}"
                     ),
                 )
@@ -140,7 +147,8 @@ def check_output(
                     GuardrailFinding(
                         rule="answer_text_leak",
                         severity="block",
-                        message=f"hint[{i}] repeats the parent answer verbatim",
+                        where=f"hint[{i}]",
+                        message="repeats the parent answer verbatim",
                     )
                 )
 

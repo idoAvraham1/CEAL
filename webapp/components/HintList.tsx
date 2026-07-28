@@ -7,30 +7,16 @@ import { MathText } from "@/components/MathText";
 
 export function HintList({
   hints,
-  onStuck,
-  stuckEnabled = true,
-  stuckBusy = false,
+  onAskClarify,
 }: {
   hints: Hint[];
-  /** After all hints are shown — main exercise only. */
-  onStuck?: (feedback: string, hintsSeen: number) => void;
-  stuckEnabled?: boolean;
-  stuckBusy?: boolean;
+  /** After all hints are shown — focus chat for follow-up. */
+  onAskClarify?: () => void;
 }) {
   const ordered = [...hints].sort((a, b) => a.level - b.level);
   const [shown, setShown] = useState(1);
-  const [stuckOpen, setStuckOpen] = useState(false);
-  const [feedback, setFeedback] = useState("");
   const total = ordered.length;
   const allShown = shown >= total && total > 0;
-
-  function submitStuck() {
-    const text = feedback.trim();
-    if (!text || !onStuck || stuckBusy) return;
-    onStuck(text, shown);
-    setFeedback("");
-    setStuckOpen(false);
-  }
 
   return (
     <div>
@@ -105,59 +91,19 @@ export function HintList({
         </div>
       )}
 
-      {allShown && onStuck && stuckEnabled && (
+      {allShown && onAskClarify && (
         <div className="mt-4 border-t border-[var(--color-line)] pt-3">
-          {!stuckOpen ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-md"
-              onClick={() => setStuckOpen(true)}
-              disabled={stuckBusy}
-            >
-              Still stuck? Tell Rad what doesn&apos;t click
-            </button>
-          ) : (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[var(--color-muted)]">
-                What still doesn&apos;t click?
-              </label>
-              <textarea
-                className="field min-h-[72px] resize-none"
-                placeholder="e.g. I don't get how to set up the equation"
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                disabled={stuckBusy}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-md"
-                  onClick={submitStuck}
-                  disabled={stuckBusy || !feedback.trim()}
-                >
-                  {stuckBusy ? "Coaching…" : "Get better hints"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-quiet btn-md"
-                  onClick={() => {
-                    setStuckOpen(false);
-                    setFeedback("");
-                  }}
-                  disabled={stuckBusy}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
+          <p className="mb-2 text-sm text-[var(--color-muted)]">
+            Still stuck? Ask Rad in the chat to clarify a step.
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-md"
+            onClick={onAskClarify}
+          >
+            Ask Rad in chat
+          </button>
         </div>
-      )}
-
-      {allShown && onStuck && !stuckEnabled && (
-        <p className="mt-3 text-xs text-[var(--color-muted)]">
-          You&apos;ve used the stuck redo for this problem. Try a practice twin or ask in chat.
-        </p>
       )}
     </div>
   );

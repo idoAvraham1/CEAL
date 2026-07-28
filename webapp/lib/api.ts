@@ -50,12 +50,18 @@ export async function requestCoaching(req: CoachRequest): Promise<CoachResult> {
   return (await resp.json()) as CoachResult;
 }
 
-/** General tutor chat via Ollama Cloud proxy. */
-export async function requestChat(messages: ChatTurn[]): Promise<string> {
+/** General tutor chat via Ollama Cloud proxy. Optional sessionContext for follow-ups. */
+export async function requestChat(
+  messages: ChatTurn[],
+  sessionContext?: string | null,
+): Promise<string> {
   const resp = await fetch("/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({
+      messages,
+      sessionContext: sessionContext?.trim() || null,
+    }),
   });
 
   if (!resp.ok) {

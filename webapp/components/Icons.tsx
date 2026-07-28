@@ -213,14 +213,40 @@ export function IconCoach(props: IconProps) {
     ...props,
     children: (
       <>
-        <circle cx="12" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.8" />
         <path
-          d="M5 19c1.5-3.2 4-4.8 7-4.8S17.5 15.8 19 19"
+          d="M3 10 L12 5 L21 10 L12 15 Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+          fill="var(--color-primary-100)"
+        />
+        <path
+          d="M7 12v4.5c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2V12"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M21 10v5"
           stroke="currentColor"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
       </>
+    ),
+  });
+}
+
+export function IconChat(props: IconProps) {
+  return base({
+    ...props,
+    children: (
+      <path
+        d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H11l-3.8 3.2c-.5.4-1.2 0-1.2-.7V15A2.5 2.5 0 0 1 5 12.5v-6Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
     ),
   });
 }

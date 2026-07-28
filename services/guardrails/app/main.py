@@ -103,6 +103,9 @@ def output_check(req: OutputCheckRequest) -> OutputCheckResponse:
             if not jv.passed:
                 verdict.passed = False
                 verdict.reason_code = jv.reason_code or "SPOIL_DETECTED"
+                # Prefer judge locators (hint[i]/twin[i]) for n8n revision notes.
+                if jv.findings:
+                    verdict.findings = list(jv.findings)
 
     log.info("output_check rid=%s passed=%s reason=%s judge=%s",
              rid, verdict.passed, verdict.reason_code, judge_used)

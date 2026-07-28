@@ -24,7 +24,13 @@ Webhook (POST /webhook/ceal-session)   accepts typed JSON OR multipart image
               → RAG Query            (HTTP 8003 /v1/query → rag_context)
               → Build Session        (HTTP 8004 /v1/build with rag_context)
               → Guardrails Output    (HTTP 8001 /v1/output/check, anti-spoil)
-              → Respond Session
+              → IF passed?           → Respond Session
+              → IF Can Repair?       (revision_generation < 1)
+                    true  → Map Guardrail Revision
+                          → Build Session Repair  (HTTP 8004 /v1/repair)
+                          → Guardrails Output Repair
+                          → Respond Session Repair
+                    false → Respond Soft
 ```
 
 Matches the locked architecture: **n8n calls RAG, then passes `rag_context`
@@ -32,6 +38,14 @@ into Session.** Session never calls RAG. The image branch calls `/v1/analyse`
 **once** (it classifies internally) to avoid re-sending the binary. Typed and
 OCR paths converge on **Prep Problem**. **Input guardrails run before skill
 classification** so blocked/off-topic traffic never hits classify or RAG.
+
+### Guardrail repair (scoped)
+
+On output fail (once): **Map Guardrail Revision** builds a
+`SessionRepairRequest` (`prior_session` = Build Session body, `findings` with
+`where` from the check). **Build Session Repair** posts to
+`POST /v1/repair` (timeout ~120s) — regenerates only hints and/or twins flagged
+by findings, not a full `/v1/build`.
 
 ### Skill classification
 

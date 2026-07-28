@@ -8,12 +8,13 @@ import { MathText } from "@/components/MathText";
 import { Mascot } from "@/components/Mascot";
 
 /**
- * Per-problem PIN unlock: answer + optional worked steps.
+ * Per-problem PIN unlock: worked solution steps (parent view).
  * Reused for the main exercise and each practice twin.
+ * Short ``parent_answer`` is not shown — steps are the source of truth.
  */
 export function SolutionUnlock({
   title = "Full solution",
-  subtitle = "Final answer and worked solution. Locked so practice comes first.",
+  subtitle = "Worked solution for parents. Locked so practice comes first.",
   answer,
   solutionSteps = [],
   compact = false,
@@ -21,7 +22,8 @@ export function SolutionUnlock({
 }: {
   title?: string;
   subtitle?: string;
-  answer: string;
+  /** Optional; kept for API compat / rare fallback if steps are empty. */
+  answer?: string;
   solutionSteps?: string[];
   /** Smaller chrome for nesting under a twin card. */
   compact?: boolean;
@@ -34,6 +36,9 @@ export function SolutionUnlock({
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const demoMode = !profile;
+
+  const steps = solutionSteps.filter((s) => String(s || "").trim());
+  const fallbackAnswer = String(answer || "").trim();
 
   async function submit() {
     setError(null);
@@ -142,26 +147,33 @@ export function SolutionUnlock({
             <IconUnlock size={12} />
             Unlocked
           </div>
+
           <div
-            className={`font-mono-num ${compact ? "text-lg" : "text-[22px]"}`}
+            className={`font-bold ${compact ? "text-lg" : "text-[22px]"}`}
             style={{ color: "var(--color-lock)" }}
           >
-            Answer: <MathText text={String(answer)} />
+            Solution steps
           </div>
 
-          {solutionSteps.length > 0 && (
-            <>
-              <h3 className="mt-4 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-muted)]">
-                Worked solution
-              </h3>
-              <ol className="ceal-steps">
-                {solutionSteps.map((s, i) => (
-                  <li key={i}>
-                    <MathText text={s} />
-                  </li>
-                ))}
-              </ol>
-            </>
+          {steps.length > 0 ? (
+            <ol className="ceal-steps mt-3">
+              {steps.map((s, i) => (
+                <li key={i}>
+                  <MathText text={s} />
+                </li>
+              ))}
+            </ol>
+          ) : fallbackAnswer ? (
+            <p
+              className={`mt-3 font-mono-num ${compact ? "text-base" : "text-lg"}`}
+              style={{ color: "var(--color-ink)" }}
+            >
+              <MathText text={fallbackAnswer} />
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-[var(--color-muted)]">
+              No worked solution was returned for this problem.
+            </p>
           )}
 
           {extras}

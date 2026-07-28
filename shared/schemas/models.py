@@ -39,6 +39,10 @@ class GuardrailFinding(BaseModel):
     rule: str = Field(..., description="Rule / check id that fired")
     severity: str = Field(..., description="info | warn | block")
     message: str
+    where: Optional[str] = Field(
+        default=None,
+        description="Locator for scoped repair, e.g. hint[2] | twin[1] | overall",
+    )
 
 
 class InputCheckResponse(BaseModel):
@@ -267,6 +271,30 @@ class SessionBuildRequest(BaseModel):
     revision: Optional[SessionRevision] = None
 
 
+class SessionRepairRequest(BaseModel):
+    """Findings-scoped repair: regen only hints and/or twins from a prior session.
+
+    Used by n8n after output guardrails fail. Does NOT re-run parent answer,
+    diagnose, or the full LangGraph build.
+    """
+
+    prior_session: "SessionResponse"
+    findings: List[RevisionFinding] = Field(default_factory=list)
+    rag_context: RagContext = Field(
+        default_factory=RagContext,
+        description="Optional grounding for hint/twin regen (from the original RAG query)",
+    )
+    attempt: Optional[str] = Field(
+        default=None, description="Original student attempt, if any"
+    )
+    request_id: Optional[str] = None
+    generation: int = Field(
+        default=1,
+        ge=1,
+        description="Repair generation (usually 1)",
+    )
+
+
 class SessionResponse(BaseModel):
     session_id: str
     skill: str
@@ -299,3 +327,7 @@ class SessionResponse(BaseModel):
         default=False,
         description="True when leaking hints were replaced after final audit fail",
     )
+
+
+# Resolve forward ref on SessionRepairRequest.prior_session.
+SessionRepairRequest.model_rebuild()

@@ -2,8 +2,8 @@
 
 Endpoints:
   GET  /healthz
-  POST /v1/build  — build a full learning session from parsed_problem +
-                    rag_context (+ optional vision_result). NEVER calls RAG.
+  POST /v1/build   — full learning session (never calls RAG)
+  POST /v1/repair  — findings-scoped hint/twin regen after output guardrails fail
 
 The builder/generator is lazily constructed so importing this module (e.g. in
 tests) needs no API key. Tests inject a FakeContentGenerator via set_builder().
@@ -17,7 +17,11 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from shared.schemas import SessionBuildRequest, SessionResponse
+from shared.schemas import (
+    SessionBuildRequest,
+    SessionRepairRequest,
+    SessionResponse,
+)
 
 from .builder import SessionBuilder
 
@@ -53,6 +57,12 @@ def healthz() -> dict:
 @app.post("/v1/build", response_model=SessionResponse)
 def build(req: SessionBuildRequest) -> SessionResponse:
     return get_builder().build(req)
+
+
+@app.post("/v1/repair", response_model=SessionResponse)
+def repair(req: SessionRepairRequest) -> SessionResponse:
+    """Regen only hints and/or twins flagged by output guardrails findings."""
+    return get_builder().repair(req)
 
 
 @app.exception_handler(Exception)

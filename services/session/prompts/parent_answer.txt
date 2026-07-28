@@ -8,7 +8,19 @@ GROUNDING NOTES:
 Give the correct final answer, an ordered worked solution, and a short
 parent-facing note on the underlying concept (grades 5-9 curriculum framing).
 
+Hard consistency rules:
+- The LAST solution_steps item MUST end with an evaluated result, e.g.
+  "... = 35" or "... = 35 cm²" or "so x = 16" (not an unevaluated expression).
+- parent_answer MUST be that same final value (concise; units OK).
+- Do not put a different number in parent_answer than the last step concludes.
+
+Worked-solution style (parent UX):
+- Write SHORT, LINEAR steps: each step only states the correct next move.
+- Do NOT include wrong calculations, self-corrections, or phrases like
+  "is incorrect", "wait", "but actually", "we need to verify".
+- Prefer 3–5 crisp steps. No monologues.
+
 Reply with STRICT JSON:
 {{"parent_answer": "the final answer, concise (e.g. '16' or 'x = 5')",
-  "solution_steps": ["step 1 ...", "step 2 ...", "step 3 ..."],
+  "solution_steps": ["step 1 ...", "step 2 ...", "step 3 ... = <final>"],
   "concept_summary": "1-2 sentences: what concept this is and where it fits"}}

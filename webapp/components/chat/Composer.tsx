@@ -26,6 +26,8 @@ export type ComposerPrime = {
 
 export type ComposerHandle = {
   prime: (payload: ComposerPrime) => void;
+  /** Focus the main text box in chat mode (session follow-up). */
+  focusChat: () => void;
 };
 
 /** Insert text at the caret (or replace selection), then restore focus. */
@@ -132,6 +134,18 @@ export const Composer = forwardRef<
         }
       }
 
+      insertTargetRef.current = "text";
+      requestAnimationFrame(() => {
+        textRef.current?.focus();
+        textRef.current?.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth",
+        });
+      });
+    },
+    focusChat() {
+      setCoachMode(false);
+      setKeyboardOpen(false);
       insertTargetRef.current = "text";
       requestAnimationFrame(() => {
         textRef.current?.focus();

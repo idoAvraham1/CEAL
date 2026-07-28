@@ -79,6 +79,17 @@ def _as_steps(value) -> List[str]:
     return parts or [text]
 
 
+def _fill_prompt(template: str, **kwargs: object) -> str:
+    """Replace ``{name}`` placeholders without interpreting braces inside values.
+
+    Needed when injecting ``anti_spoil_policy.md`` (contains JSON ``{...}``).
+    """
+    out = template
+    for key, value in kwargs.items():
+        out = out.replace("{" + key + "}", str(value))
+    return out
+
+
 class ContentGenerator(Protocol):
     def diagnose(self, *, problem_text: str, skill: str, attempt: str,
                  grounding_context: str) -> dict: ...
@@ -186,11 +197,18 @@ class LLMContentGenerator:
 
     def hints(self, *, problem_text, skill, attempt, grounding_context,
               misconception="", revision_notes="") -> dict:
-        prompt = _load_prompt("hints.txt").format(
-            skill=skill, problem_text=problem_text, attempt=attempt or "(none)",
+        from shared.anti_spoil import load_anti_spoil_policy
+
+        prompt = _fill_prompt(
+            _load_prompt("hints.txt"),
+            skill=skill,
+            problem_text=problem_text,
+            attempt=attempt or "(none)",
             misconception=misconception or "(none)",
             revision_notes=revision_notes or "(none)",
-            grounding_context=grounding_context, num_hints=settings.num_hints,
+            grounding_context=grounding_context,
+            num_hints=settings.num_hints,
+            anti_spoil_policy=load_anti_spoil_policy(),
         )
         return self._invoke(prompt, step="hints")
 
@@ -237,11 +255,19 @@ class FakeContentGenerator:
     """
 
     def __init__(self, parent_answer_value: str = "42",
-                 twin_answer_value: str = "7", leak: bool = False):
+                 twin_answer_value: str = "7", leak: bool = False,
+                 verify_fix_answer: Optional[str] = None):
         self.parent_answer_value = parent_answer_value
         self.twin_answer_value = twin_answer_value
         self.leak = leak  # when True, deliberately leak to exercise the self-check
         self.last_revision_notes: Optional[str] = None
+        # When set, verify() rewrites parent_answer (exercises verify_twins).
+        self.verify_fix_answer = verify_fix_answer
+        self.verify_calls = 0
+        self.verify_problems: List[str] = []
+        self.hints_calls = 0
+        self.twins_calls = 0
+        self.parent_answer_calls = 0
 
     def diagnose(self, *, problem_text, skill, attempt, grounding_context) -> dict:
         if not attempt:
@@ -254,6 +280,7 @@ class FakeContentGenerator:
 
     def hints(self, *, problem_text, skill, attempt, grounding_context,
               misconception="", revision_notes="") -> dict:
+        self.hints_calls += 1
         self.last_revision_notes = revision_notes or None
         notes = (revision_notes or "").strip()
         if notes and notes != "(none)":
@@ -289,6 +316,7 @@ class FakeContentGenerator:
         }
 
     def twins(self, *, problem_text, skill, grounding_context) -> List[dict]:
+        self.twins_calls += 1
         return [
             {
                 "problem_text": f"Warm-up practice for {skill}.",
@@ -311,6 +339,7 @@ class FakeContentGenerator:
         ]
 
     def parent_answer(self, *, problem_text, skill, grounding_context) -> dict:
+        self.parent_answer_calls += 1
         return {"parent_answer": self.parent_answer_value,
                 "solution_steps": ["Step 1: set up the method.",
                                    "Step 2: carry it out.",
@@ -319,5 +348,19 @@ class FakeContentGenerator:
                                    "grades 5-9 skill."}
 
     def verify(self, *, problem_text, skill, parent_answer, solution_steps) -> dict:
-        # Deterministic fake: trust the given answer unchanged.
+        self.verify_calls += 1
+        self.verify_problems.append(problem_text)
+        if self.verify_fix_answer is not None:
+            steps = list(solution_steps) if solution_steps else []
+            # Keep steps consistent with the rewritten answer (reconcile reads last step).
+            closing = f"Verified result is {self.verify_fix_answer}."
+            if steps:
+                steps = list(steps)
+                steps[-1] = closing
+            else:
+                steps = [closing]
+            return {
+                "parent_answer": self.verify_fix_answer,
+                "solution_steps": steps,
+            }
         return {"parent_answer": parent_answer, "solution_steps": solution_steps}

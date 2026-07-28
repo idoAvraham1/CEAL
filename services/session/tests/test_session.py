@@ -2,10 +2,10 @@
 
 Covers: full session shape, RAG vs generic_fallback grounding, skill alias
 resolution, the anti-spoil self-check (golden: no parent answer inside hints),
-and regeneration give-up behaviour on a persistent leak.
+regeneration give-up behaviour on a persistent leak, and findings-scoped repair.
 """
 
-from app.builder import SessionBuilder
+from app.builder import SessionBuilder, repair_scope
 from app.generator import FakeContentGenerator
 from app.main import app, set_builder
 from fastapi.testclient import TestClient
@@ -14,7 +14,9 @@ from shared.schemas import (
     ParsedProblem,
     RagChunk,
     RagContext,
+    RevisionFinding,
     SessionBuildRequest,
+    SessionRepairRequest,
 )
 
 
@@ -124,6 +126,87 @@ def test_twin_solution_steps_present():
     assert all(t.solution_steps for t in resp.practice_twins)
 
 
+def test_reconcile_fixes_mismatched_parent_answer(monkeypatch):
+    """Steps conclude 35 but model filled parent_answer 60 → reconcile to 35."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "verify_answer", False)
+
+    class MismatchFake(FakeContentGenerator):
+        def parent_answer(self, *, problem_text, skill, grounding_context):
+            self.parent_answer_calls += 1
+            return {
+                "parent_answer": "60",
+                "solution_steps": [
+                    "Width is 7 cm.",
+                    "PB = 5 cm.",
+                    "Area = 5 × 7 = 35 square cm.",
+                ],
+                "concept_summary": "Perimeter and area.",
+            }
+
+        def twins(self, *, problem_text, skill, grounding_context):
+            self.twins_calls += 1
+            return [
+                {
+                    "problem_text": "Warm-up twin.",
+                    "parent_answer": "48",
+                    "difficulty": "warm_up",
+                    "solution_steps": [
+                        "length = 12",
+                        "remaining area = 5 × 7 = 32 cm²",
+                    ],
+                },
+                {
+                    "problem_text": "Stretch twin.",
+                    "parent_answer": "7",
+                    "difficulty": "stretch",
+                    "solution_steps": ["answer = 7"],
+                },
+            ]
+
+    resp = SessionBuilder(generator=MismatchFake()).build(_req())
+    assert resp.parent_answer == "35 square cm"
+    assert "35" in resp.solution_steps[-1]
+    assert resp.practice_twins[0].parent_answer.startswith("32")
+    assert resp.practice_twins[1].parent_answer == "7"
+
+
+def test_verify_twins_corrects_twin_answers(monkeypatch):
+    """When SESSION_VERIFY_ANSWER is on, each twin is re-checked via verify()."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "verify_answer", True)
+    fake = FakeContentGenerator(
+        parent_answer_value="16",
+        twin_answer_value="5",
+        verify_fix_answer="5/3",
+    )
+    resp = SessionBuilder(generator=fake).build(_req())
+    # main + 2 twins
+    assert fake.verify_calls == 3
+    assert any("Warm-up" in p for p in fake.verify_problems)
+    assert any("Stretch" in p for p in fake.verify_problems)
+    assert all(t.parent_answer == "5/3" for t in resp.practice_twins)
+    # main problem also rewritten by the same fake verify
+    assert resp.parent_answer == "5/3"
+
+
+def test_verify_twins_skipped_when_verify_off(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "verify_answer", False)
+    fake = FakeContentGenerator(
+        parent_answer_value="16",
+        twin_answer_value="5",
+        verify_fix_answer="5/3",
+    )
+    resp = SessionBuilder(generator=fake).build(_req())
+    assert fake.verify_calls == 0
+    assert all(t.parent_answer == "5" for t in resp.practice_twins)
+    assert resp.parent_answer == "16"
+
+
 def test_user_stuck_revision_reaims_hints():
     from shared.schemas import RevisionFinding, RevisionReason, SessionRevision
 
@@ -181,3 +264,127 @@ def test_endpoint_build_with_injected_builder():
     assert body.get("revision_generation", 0) == 0
     assert body.get("soft_repaired") is False
     assert body["practice_twins"][0].get("solution_steps")
+
+
+def test_repair_scope_hints_vs_twins():
+    assert repair_scope([
+        RevisionFinding(rule="x", severity="block", message="m", where="hint[2]"),
+    ]) == (True, False)
+    assert repair_scope([
+        RevisionFinding(rule="x", severity="block", message="m", where="twin[1]"),
+    ]) == (False, True)
+    assert repair_scope([
+        RevisionFinding(rule="x", severity="block", message="m", where="hint[1]"),
+        RevisionFinding(rule="y", severity="block", message="m", where="twin[2]"),
+    ]) == (True, True)
+    assert repair_scope([
+        RevisionFinding(rule="x", severity="block", message="m", where="overall"),
+    ]) == (True, False)
+    assert repair_scope([]) == (True, False)
+
+
+def test_repair_hints_only_keeps_parent_and_twins():
+    fake = FakeContentGenerator(parent_answer_value="16", twin_answer_value="7")
+    builder = SessionBuilder(generator=fake)
+    prior = builder.build(_req())
+    assert fake.parent_answer_calls == 1
+    hints_before = fake.hints_calls
+    twins_before = fake.twins_calls
+    parent_before = fake.parent_answer_calls
+
+    repaired = builder.repair(
+        SessionRepairRequest(
+            prior_session=prior,
+            findings=[
+                RevisionFinding(
+                    rule="full_solution",
+                    severity="block",
+                    message="states the product",
+                    where="hint[3]",
+                )
+            ],
+            generation=1,
+        )
+    )
+    assert fake.hints_calls == hints_before + 1
+    assert fake.twins_calls == twins_before
+    assert fake.parent_answer_calls == parent_before
+    assert repaired.parent_answer == prior.parent_answer == "16"
+    assert repaired.solution_steps == prior.solution_steps
+    assert repaired.concept_summary == prior.concept_summary
+    assert [t.problem_text for t in repaired.practice_twins] == [
+        t.problem_text for t in prior.practice_twins
+    ]
+    assert repaired.revision_of == prior.session_id
+    assert repaired.revision_reason.value == "guardrail_failed"
+    assert repaired.revision_generation == 1
+    assert repaired.session_id != prior.session_id
+    assert fake.last_revision_notes and "hint[3]" in fake.last_revision_notes
+
+
+def test_repair_twins_only_keeps_hints_and_parent():
+    fake = FakeContentGenerator(parent_answer_value="16", twin_answer_value="7")
+    builder = SessionBuilder(generator=fake)
+    prior = builder.build(_req())
+    hints_before = fake.hints_calls
+    twins_before = fake.twins_calls
+    parent_before = fake.parent_answer_calls
+
+    repaired = builder.repair(
+        SessionRepairRequest(
+            prior_session=prior,
+            findings=[
+                RevisionFinding(
+                    rule="answer_value_leak",
+                    severity="block",
+                    message="leaks answer",
+                    where="twin[1]",
+                )
+            ],
+            generation=1,
+        )
+    )
+    assert fake.hints_calls == hints_before
+    assert fake.twins_calls == twins_before + 1
+    assert fake.parent_answer_calls == parent_before
+    assert [h.text for h in repaired.hints] == [h.text for h in prior.hints]
+    assert repaired.parent_answer == prior.parent_answer
+    assert repaired.practice_twins  # regenerated (still fake twins)
+
+
+def test_endpoint_repair():
+    fake = FakeContentGenerator(parent_answer_value="16")
+    set_builder(SessionBuilder(generator=fake))
+    client = TestClient(app)
+    built = client.post(
+        "/v1/build",
+        json={
+            "parsed_problem": {
+                "problem_text": "What is 20% of 80?",
+                "skill": "percent_of_number",
+            },
+            "rag_context": {"chunks": [], "score": 0.0, "skill": None},
+        },
+    ).json()
+    r = client.post(
+        "/v1/repair",
+        json={
+            "prior_session": built,
+            "findings": [
+                {
+                    "rule": "full_solution",
+                    "severity": "block",
+                    "message": "too complete",
+                    "where": "hint[2]",
+                }
+            ],
+            "rag_context": {"chunks": [], "score": 0.0, "skill": None},
+            "generation": 1,
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["parent_answer"] == "16"
+    assert body["revision_of"] == built["session_id"]
+    assert body["revision_generation"] == 1
+    assert len(body["hints"]) == 3

@@ -3,7 +3,7 @@
 Nodes (see docs/langgraph.md):
   normalize_problem -> resolve_skill -> select_grounding
   -> generate_parent_answer -> [verify_answer?] -> diagnose_attempt
-  -> generate_hints -> generate_twins
+  -> generate_hints -> generate_twins -> [verify_twins?]
   -> anti_spoil_self_check --(regen once if leak)--> generate_hints
                             --(ok)--> package_session
 
@@ -22,6 +22,7 @@ from langgraph.graph import END, StateGraph
 
 from shared.skills import UNKNOWN_SKILL, normalize_skill
 
+from .answer_reconcile import clean_solution_steps, reconcile_parent_answer
 from .config import settings
 from .generator import ContentGenerator
 from .spoilcheck import format_revision_notes, self_check, soft_repair_hints
@@ -120,8 +121,15 @@ def build_graph(generator: ContentGenerator):
             problem_text=state["problem_text"], skill=state["skill"],
             grounding_context=state["grounding_context"],
         )
-        return {"parent_answer": str(data.get("parent_answer", "")).strip(),
-                "solution_steps": list(data.get("solution_steps", [])),
+        steps = clean_solution_steps(list(data.get("solution_steps", [])))
+        pa = str(data.get("parent_answer", "")).strip()
+        pa, corrected = reconcile_parent_answer(pa, steps)
+        if corrected:
+            log.info(
+                "reconcile parent_answer from solution_steps: -> %r", pa,
+            )
+        return {"parent_answer": pa,
+                "solution_steps": steps,
                 "concept_summary": str(data.get("concept_summary", "")).strip()}
 
     def verify_answer(state: SessionState) -> SessionState:
@@ -131,10 +139,17 @@ def build_graph(generator: ContentGenerator):
             solution_steps=state.get("solution_steps", []),
         )
         pa = str(data.get("parent_answer", "")).strip() or state.get("parent_answer", "")
-        steps = list(data.get("solution_steps", [])) or state.get("solution_steps", [])
+        steps = clean_solution_steps(
+            list(data.get("solution_steps", [])) or state.get("solution_steps", [])
+        )
         if pa != state.get("parent_answer", ""):
             log.info("verify_answer corrected parent answer: %r -> %r",
                      state.get("parent_answer"), pa)
+        pa, corrected = reconcile_parent_answer(pa, steps)
+        if corrected:
+            log.info(
+                "reconcile after verify_answer: parent_answer -> %r", pa,
+            )
         return {"parent_answer": pa, "solution_steps": steps}
 
     def diagnose_attempt(state: SessionState) -> SessionState:
@@ -189,17 +204,65 @@ def build_graph(generator: ContentGenerator):
             grounding_context=state["grounding_context"],
         )
         norm = []
-        for t in twins[: settings.num_twins]:
+        for i, t in enumerate(twins[: settings.num_twins]):
             steps = t.get("solution_steps") or []
             if not isinstance(steps, list):
                 steps = []
+            steps = clean_solution_steps(
+                [str(s).strip() for s in steps if str(s).strip()]
+            )
+            pa = str(t.get("parent_answer", "")).strip()
+            pa, corrected = reconcile_parent_answer(pa, steps)
+            if corrected:
+                log.info(
+                    "reconcile twins[%d] parent_answer from steps: -> %r", i, pa,
+                )
             norm.append({
                 "problem_text": str(t.get("problem_text", "")).strip(),
-                "parent_answer": str(t.get("parent_answer", "")).strip(),
+                "parent_answer": pa,
                 "difficulty": (str(t.get("difficulty", "")).strip() or None),
-                "solution_steps": [str(s).strip() for s in steps if str(s).strip()],
+                "solution_steps": steps,
             })
         return {"twins": norm}
+
+    def verify_twins(state: SessionState) -> SessionState:
+        """Same verify() path as the main problem, once per twin."""
+        skill = state.get("skill") or UNKNOWN_SKILL
+        out = []
+        for i, t in enumerate(state.get("twins") or []):
+            problem = (t.get("problem_text") or "").strip()
+            if not problem:
+                out.append(t)
+                continue
+            proposed = str(t.get("parent_answer", "")).strip()
+            proposed_steps = list(t.get("solution_steps") or [])
+            data = generator.verify(
+                problem_text=problem,
+                skill=skill,
+                parent_answer=proposed,
+                solution_steps=proposed_steps,
+            )
+            pa = str(data.get("parent_answer", "")).strip() or proposed
+            steps = clean_solution_steps(
+                list(data.get("solution_steps", [])) or proposed_steps
+            )
+            if pa != proposed:
+                log.info(
+                    "verify_twins[%d] corrected parent answer: %r -> %r",
+                    i, proposed, pa,
+                )
+            pa, corrected = reconcile_parent_answer(pa, steps)
+            if corrected:
+                log.info(
+                    "reconcile after verify_twins[%d]: parent_answer -> %r",
+                    i, pa,
+                )
+            out.append({
+                **t,
+                "parent_answer": pa,
+                "solution_steps": steps,
+            })
+        return {"twins": out}
 
     def anti_spoil_self_check(state: SessionState) -> SessionState:
         hint_texts = [h["text"] for h in state.get("hints", [])]
@@ -259,6 +322,7 @@ def build_graph(generator: ContentGenerator):
     g.add_node("generate_parent_answer", generate_parent_answer)
     if settings.verify_answer:
         g.add_node("verify_answer", verify_answer)
+        g.add_node("verify_twins", verify_twins)
     g.add_node("diagnose_attempt", diagnose_attempt)
     g.add_node("generate_hints", generate_hints)
     g.add_node("generate_twins", generate_twins)
@@ -278,7 +342,11 @@ def build_graph(generator: ContentGenerator):
         g.add_edge("generate_parent_answer", "diagnose_attempt")
     g.add_edge("diagnose_attempt", "generate_hints")
     g.add_edge("generate_hints", "generate_twins")
-    g.add_edge("generate_twins", "anti_spoil_self_check")
+    if settings.verify_answer:
+        g.add_edge("generate_twins", "verify_twins")
+        g.add_edge("verify_twins", "anti_spoil_self_check")
+    else:
+        g.add_edge("generate_twins", "anti_spoil_self_check")
     g.add_conditional_edges(
         "anti_spoil_self_check", route_after_check,
         {"regen": "bump_regen", "done": "package_session",
